@@ -21,7 +21,7 @@ import {
   fetchCornerTotal,
   fetchInjury,
   fetchLineups,
-  fetchMatchLive,
+  fetchMatchesById,
   fetchOddsAll,
   fetchStanding,
   oddsToSnapshots,
@@ -160,7 +160,7 @@ async function refreshMatchRow(match: MatchListItem, force: boolean): Promise<Ma
   const due = g === "live" || (g === "upcoming" && sinceKickoff > -15 * 60_000 && sinceKickoff < 8 * 3_600_000);
   if (!due && !force) return match;
   try {
-    const r = await fetchMatchLive(match.id, { onLimit: "stale", maxWait: 8, force });
+    const r = await fetchMatchesById([match.id], { onLimit: "stale", maxWait: 8, force });
     const row = parseSchedule(r.data).matches.find((x) => x.id === match.id);
     if (!row) return match;
     const changed =
