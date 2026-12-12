@@ -10,7 +10,7 @@ import type {
   Section,
   TeamForm,
 } from "@/shared/types";
-import { getMatch } from "../db/matches";
+import { getMatch, upsertMatches } from "../db/matches";
 import { leagueHistory } from "../db/matches";
 import { getStats } from "../db/stats";
 import { insertChangedOdds, oddsHistory } from "../db/odds";
@@ -21,6 +21,7 @@ import {
   fetchCornerTotal,
   fetchInjury,
   fetchLineups,
+  fetchMatchLive,
   fetchOddsAll,
   fetchStanding,
   oddsToSnapshots,
@@ -28,6 +29,7 @@ import {
   parseCornerOdds,
   parseInjuries,
   parseOddsAll,
+  parseSchedule,
   toTable,
   type FetchResult,
 } from "../isports";
@@ -146,10 +148,42 @@ export function standingSummary(table: GenericTable | null, match: MatchListItem
   return `${match.home_name}: ${hp} điểm ${rank(h)}; ${match.away_name}: ${ap} điểm ${rank(a)}; chênh ${Math.abs(hp - ap)} điểm.`;
 }
 
+/**
+ * Lấy trạng thái, tỷ số, góc mới nhất của đúng trận đang mở (1 lượt iSports, cache 30 giây),
+ * không chờ việc nền cập nhật lịch. Chỉ gọi khi trận sắp đá (từ 15 phút trước giờ bóng lăn)
+ * hoặc đang đá, hay khi bấm Làm mới; trận đã xong, hoãn, hủy thì giữ dữ liệu trong database.
+ * Lỗi (hết lượt, đang giới hạn gọi) thì dùng dữ liệu cũ.
+ */
+async function refreshMatchRow(match: MatchListItem, force: boolean): Promise<MatchListItem> {
+  const g = statusGroup(match.status);
+  const sinceKickoff = Date.now() - Date.parse(match.kickoff_utc);
+  const due = g === "live" || (g === "upcoming" && sinceKickoff > -15 * 60_000 && sinceKickoff < 8 * 3_600_000);
+  if (!due && !force) return match;
+  try {
+    const r = await fetchMatchLive(match.id, { onLimit: "stale", maxWait: 8, force });
+    const row = parseSchedule(r.data).matches.find((x) => x.id === match.id);
+    if (!row) return match;
+    const changed =
+      row.status !== match.status ||
+      row.home_score !== match.home_score ||
+      row.away_score !== match.away_score ||
+      row.home_half_score !== match.home_half_score ||
+      row.away_half_score !== match.away_half_score ||
+      row.home_corners !== match.home_corners ||
+      row.away_corners !== match.away_corners ||
+      Date.parse(row.kickoff_utc) !== Date.parse(match.kickoff_utc);
+    if (changed) await upsertMatches([row]);
+    return { ...match, ...row, updated_at: changed ? new Date().toISOString() : match.updated_at };
+  } catch {
+    return match;
+  }
+}
+
 export async function getMatchDetail(id: number, opts: { refresh?: boolean } = {}): Promise<MatchDetail> {
-  const match = await getMatch(id);
-  if (!match) throw new HttpError(404, "Không tìm thấy trận.");
+  const stored = await getMatch(id);
+  if (!stored) throw new HttpError(404, "Không tìm thấy trận.");
   const force = !!opts.refresh;
+  const match = await refreshMatchRow(stored, force);
   const since = new Date(Date.parse(match.kickoff_utc) - 365 * 86_400_000).toISOString();
 
   const [odds, analysis, standing, lineups, injuries, history, thisStats, analyses, picks] = await Promise.all([

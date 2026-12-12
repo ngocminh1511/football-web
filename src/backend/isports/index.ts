@@ -10,6 +10,10 @@ type Opt = Partial<FetchOptions>;
 export const fetchSchedule = (date: string, o: Opt = {}) =>
   isportsGet("schedule", { date }, { ttl: 60, onLimit: "wait", ...o });
 
+/** Một trận (trạng thái, tỷ số, góc) theo matchId: dùng khi mở chi tiết trận. */
+export const fetchMatchLive = (matchId: number, o: Opt = {}) =>
+  isportsGet("schedule", { matchId: String(matchId) }, { ttl: 30, ...o });
+
 /** Chỉ số trận theo ngày (lấy lại được tối đa một tháng). */
 export const fetchStats = (date: string, o: Opt = {}) => isportsGet("stats", { date }, { ttl: 60, onLimit: "wait", ...o });
 

@@ -7,7 +7,7 @@ import { api } from "../../lib/api";
 import { useIsDesktop } from "../../lib/use-media";
 import { stepsForRange, useDataLoader } from "../../lib/use-data-loader";
 import { vnDate, vnHour } from "../../lib/format";
-import { BottomSheet, Button, Chip, ErrorBox, Icon, LoadProgress, SettingsLink, Spinner, inputCls } from "../../components";
+import { BottomSheet, Button, Chip, ErrorBox, Icon, LoadProgress, ResizeHandle, SettingsLink, Spinner, inputCls, useColumnWidths } from "../../components";
 import { MatchDetailView } from "../match-detail";
 import { DateNav, DatePickerButton, DateStrip } from "./date-strip";
 import { DEFAULT_FILTERS, FiltersPanel, HourChips, LeagueList, StatusChips, filterCount, matchesStatus, type LeagueOption, type MatchFilters } from "./filters";
@@ -44,6 +44,11 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
   const [sheet, setSheet] = useState(false);
   const { data, setData, error, loading, reload } = useApi<MatchListResponse>(`/api/matches?date=${date}`);
   const loader = useDataLoader();
+  // Độ rộng cột trái (giải) và cột phải (chi tiết trận) trên máy tính; cột giữa lấy phần còn lại.
+  const cols = useColumnWidths("matches.columns", {
+    left: { initial: 260, min: 180, max: 480 },
+    right: { initial: 460, min: 340, max: 1000 },
+  });
   const { star, follow } = useMatchActions(data, setData, () => void reload());
 
   useEffect(() => {
@@ -177,11 +182,15 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
 
   if (desktop) {
     return (
-      <div className="grid h-[calc(100dvh-3rem)] grid-cols-[260px_minmax(0,1fr)_minmax(420px,480px)]">
-        <aside className="thin-scroll overflow-y-auto border-r border-line p-3">
+      <div
+        className="grid h-[calc(100dvh-3rem)]"
+        style={{ gridTemplateColumns: `${cols.widths.left}px 9px minmax(360px,1fr) 9px ${cols.widths.right}px` }}
+      >
+        <aside className="thin-scroll -mr-[9px] overflow-y-auto p-3 pr-[21px]">
           <LeagueList leagues={leagues} selected={filters.leagueIds} onChange={(ids) => setFilters({ ...filters, leagueIds: ids })} onStar={star} />
         </aside>
-        <div className="thin-scroll space-y-3 overflow-y-auto p-4">
+        <ResizeHandle width={cols.widths.left} onResize={(w) => cols.set("left", w)} onReset={() => cols.reset("left")} direction={1} label="Độ rộng cột giải đấu" />
+        <div className="thin-scroll min-w-0 space-y-3 overflow-y-auto p-4">
           {live ? (
             <h1 className="flex items-center gap-2 text-xl font-bold">
               <span className="live-pulse h-2.5 w-2.5 rounded-full bg-good" /> Đang đá <span className="tabular text-mute">({filtered.length})</span>
@@ -212,7 +221,8 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
           </div>
           {body}
         </div>
-        <div className="thin-scroll overflow-y-auto border-l border-line bg-panel/40">
+        <ResizeHandle width={cols.widths.right} onResize={(w) => cols.set("right", w)} onReset={() => cols.reset("right")} direction={-1} label="Độ rộng khung chi tiết trận" />
+        <div className="thin-scroll min-w-0 overflow-y-auto bg-panel/40">
           {selected ? (
             <MatchDetailView key={selected} id={selected} embedded onClose={() => setParam({ m: null })} />
           ) : (

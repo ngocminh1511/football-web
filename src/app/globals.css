@@ -41,7 +41,8 @@
 
   --font-sans: var(--font-body), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   --font-head: var(--font-headline), var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-num), ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* font-mono (ô soạn prompt, mã) giữ font hệ thống có đủ dấu tiếng Việt; số liệu dùng .tabular. */
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 
   --radius-card: 12px;
   --ease-out-quick: cubic-bezier(0.2, 0, 0, 1);
@@ -73,7 +74,7 @@ h3,
 
 /* Số liệu (giờ, tỷ số, kèo, tỷ lệ): font đơn cách, chữ số bằng nhau để cột thẳng hàng. */
 .tabular {
-  font-family: var(--font-mono);
+  font-family: var(--font-num), ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }

@@ -5,3 +5,4 @@ export * from "./data-table";
 export * from "./app-shell";
 export * from "./load-progress";
 export * from "./icons";
+export * from "./resizable";
