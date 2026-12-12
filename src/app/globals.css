@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/*
+ * Design system "Tactical Dark" (Stitch): nền gần đen, các lớp bề mặt xám xanh,
+ * xanh dương cho lựa chọn, màu trạng thái chỉ dùng đúng nghĩa (xanh lá = đang đá/thắng,
+ * đỏ = thua/thẻ đỏ, vàng = hòa/cảnh báo, cam = gắn sao).
+ */
+@theme {
+  /* Bề mặt */
+  --color-bg: #0b0d12;
+  --color-surface-lowest: #080a0e;
+  --color-panel: #12151d; /* surface-container-low: thẻ, nhóm giải */
+  --color-panel-mid: #181b24; /* surface-container: khối lồng */
+  --color-panel-2: #222632; /* surface-container-high: chip, đầu bảng */
+  --color-panel-3: #2c3140; /* surface-container-highest */
+  --color-line: #2c303d; /* outline-variant */
+  --color-outline: #8d90a0;
+
+  /* Chữ */
+  --color-ink: #e2e2e9;
+  --color-mute: #a7aabb;
+
+  /* Chọn / nhấn */
+  --color-accent: #2563eb; /* primary-container */
+  --color-accent-2: #1d4ed8;
+  --color-on-accent: #eeefff;
+  --color-primary: #b4c5ff; /* link, tab đang chọn trên nền tối */
+  --color-brand: #4edea3; /* secondary: tên ứng dụng */
+
+  /* Trạng thái */
+  --color-good: #4ae176; /* live / thắng / tăng */
+  --color-good-container: #005321;
+  --color-warn: #f7be1d; /* hòa / cảnh báo */
+  --color-warn-container: #5a4300;
+  --color-bad: #ffb3ad; /* thua / thẻ đỏ / giảm */
+  --color-bad-container: #930013;
+  --color-star: #ffb95f;
+  --color-star-container: #653e00;
+  --color-league: #4c1d95; /* nền đầu trang chi tiết trận */
+  --color-on-league: #f5f3ff;
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-head: var(--font-headline), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-num), ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --radius-card: 12px;
+  --ease-out-quick: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: dark;
+}
+
+h1,
+h2,
+h3,
+.font-head {
+  font-family: var(--font-head);
+  letter-spacing: -0.01em;
+}
+
+/* Ẩn thanh cuộn của dải chọn ngày nhưng vẫn vuốt được. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Số liệu (giờ, tỷ số, kèo, tỷ lệ): font đơn cách, chữ số bằng nhau để cột thẳng hàng. */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Thanh cuộn mảnh cho các cột của bố cục máy tính. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* Chừa chỗ cho nút ghim đáy màn hình và vùng an toàn của điện thoại. */
+.pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
+}
+
+@keyframes live-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.live-pulse {
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-pulse {
+    animation: none;
+  }
+}
+
+select,
+input,
+textarea {
+  color-scheme: dark;
+}

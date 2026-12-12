@@ -1,0 +1,33 @@
+import "server-only";
+import type { FollowingResponse, PredictionsResponse } from "@/shared/types";
+import { addDays, vnDate, vnDayRangeUtc } from "@/shared/time";
+import { picksBetween } from "../db/picks";
+import { getMatches, pinnedMatchesBetween } from "../db/matches";
+import { starredLeagues } from "../db/leagues";
+import { listMatches } from "./matches";
+
+/** Trang Dự đoán: trận đáng chú ý và mọi nhận định của một ngày (giờ Việt Nam). */
+export async function getPredictions(date: string): Promise<PredictionsResponse> {
+  const { from, to } = vnDayRangeUtc(date);
+  const [list, picks] = await Promise.all([listMatches({ date }), picksBetween(from, to)]);
+  const byId = new Map(list.matches.map((m) => [m.id, m]));
+  const missing = [...new Set(picks.map((p) => p.match_id))].filter((id) => !byId.has(id));
+  if (missing.length) for (const m of await getMatches(missing)) byId.set(m.id, m);
+  const ids = new Set([...list.notable.map((n) => n.id), ...picks.map((p) => p.match_id)]);
+  return {
+    date,
+    totalMatches: list.matches.length,
+    notable: list.notable,
+    picks,
+    matches: [...ids].map((id) => byId.get(id)).filter((m) => m !== undefined),
+  };
+}
+
+/** Trang Theo dõi: trận đang theo dõi từ 7 ngày trước đến 7 ngày tới, và các giải gắn sao. */
+export async function getFollowing(): Promise<FollowingResponse> {
+  const today = vnDate();
+  const from = vnDayRangeUtc(addDays(today, -7)).from;
+  const to = vnDayRangeUtc(addDays(today, 7)).to;
+  const [matches, leagues] = await Promise.all([pinnedMatchesBetween(from, to), starredLeagues()]);
+  return { matches, leagues };
+}

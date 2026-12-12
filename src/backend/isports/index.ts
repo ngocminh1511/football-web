@@ -1,0 +1,36 @@
+import "server-only";
+import { isportsGet, type FetchOptions } from "./client";
+
+export { IsportsError, forgetApiKey, probeIsportsKey, type FetchResult } from "./client";
+export * from "./parse";
+
+type Opt = Partial<FetchOptions>;
+
+/** Lịch một ngày (date = YYYY-MM-DD, iSports tính theo GMT+0). */
+export const fetchSchedule = (date: string, o: Opt = {}) =>
+  isportsGet("schedule", { date }, { ttl: 60, onLimit: "wait", ...o });
+
+/** Chỉ số trận theo ngày (lấy lại được tối đa một tháng). */
+export const fetchStats = (date: string, o: Opt = {}) => isportsGet("stats", { date }, { ttl: 60, onLimit: "wait", ...o });
+
+export const fetchOddsAll = (matchId: number, o: Opt = {}) =>
+  isportsGet("odds/all", { matchId: String(matchId) }, { ttl: 60, ...o });
+
+export const fetchCornerHandicap = (matchId: number, o: Opt = {}) =>
+  isportsGet("odds/cornershandicap/prematch", { matchId: String(matchId) }, { ttl: 60, ...o });
+
+export const fetchCornerTotal = (matchId: number, o: Opt = {}) =>
+  isportsGet("odds/cornerstotal/prematch", { matchId: String(matchId) }, { ttl: 60, ...o });
+
+export const fetchAnalysis = (matchId: number, o: Opt = {}) =>
+  isportsGet("analysis", { matchId: String(matchId) }, { ttl: 12 * 3600, ...o });
+
+export const fetchStanding = (leagueId: number, o: Opt = {}) =>
+  isportsGet("standing/league", { leagueId: String(leagueId) }, { ttl: 12 * 3600, ...o });
+
+/** isPreview=true: đội hình dự kiến, rồi đội hình chính thức khoảng 60 phút trước giờ đá. */
+export const fetchLineups = (matchId: number, o: Opt = {}) =>
+  isportsGet("lineups", { matchId: String(matchId), isPreview: "true" }, { ttl: 600, ...o });
+
+export const fetchInjury = (matchId: number, o: Opt = {}) =>
+  isportsGet("injury", { matchId: String(matchId) }, { ttl: 6 * 3600, ...o });
