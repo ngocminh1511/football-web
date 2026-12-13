@@ -65,12 +65,22 @@ function NotableCard({ m, reasons, analyzed }: { m: MatchListItem; reasons: stri
         </div>
       )}
       <Link
-        href={`/matches/${m.id}`}
+        href={`/matches/${m.id}${analyzed || m.analysis_scheduled ? "#analysis" : ""}`}
         className={`mt-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors duration-100 ${
-          analyzed ? "bg-panel-2 text-ink hover:bg-panel-3" : "bg-accent text-on-accent hover:bg-accent-2"
+          analyzed
+            ? "bg-panel-2 text-ink hover:bg-panel-3"
+            : m.analysis_scheduled
+              ? "border border-accent/50 bg-accent/10 text-primary hover:bg-accent/20"
+              : "bg-accent text-on-accent hover:bg-accent-2"
         }`}
       >
-        {analyzed ? "Xem phân tích" : (
+        {analyzed ? (
+          "Xem phân tích"
+        ) : m.analysis_scheduled ? (
+          <>
+            <Icon name="clock" size={14} /> Đã hẹn phân tích
+          </>
+        ) : (
           <>
             <Icon name="sparkle" size={14} /> Chạy phân tích AI
           </>
