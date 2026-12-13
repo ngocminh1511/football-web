@@ -131,14 +131,37 @@ export function JobsSection({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  // Công tắc đổi ngay khi bấm; lưu xong (hoặc lỗi) thì bỏ giá trị tạm này.
+  const [pending, setPending] = useState<Record<string, boolean>>({});
 
-  async function post(json: unknown, key: string) {
-    setBusy(key);
+  async function toggle(key: string, v: boolean, patch: Partial<AppSettings>) {
     setErr(null);
+    setPending((p) => ({ ...p, [key]: v }));
     try {
-      await api("/api/settings/jobs", { method: "POST", json });
+      await onSave(patch);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Lỗi");
+      setErr(`Không lưu được: ${e instanceof Error ? e.message : "lỗi"}`);
+    } finally {
+      setPending(({ [key]: _, ...rest }) => rest);
+    }
+  }
+
+  async function runJob(job: string) {
+    setBusy(job);
+    setErr(null);
+    setNote(null);
+    const name = JOB_LABELS[job as JobName] ?? job;
+    const t0 = Date.now();
+    try {
+      const r = await api<{ ok?: boolean; idle?: boolean; skipped?: boolean; reason?: string }>("/api/settings/jobs", {
+        method: "POST",
+        json: { action: "run", job },
+      });
+      const secs = ((Date.now() - t0) / 1000).toFixed(0);
+      setNote(r.idle ? `${name}: không có gì để chạy.` : r.skipped ? `${name}: bỏ qua (${r.reason ?? "đang tắt"}).` : `${name}: chạy xong sau ${secs} giây.`);
+    } catch (e) {
+      setErr(`${name} lỗi: ${e instanceof Error ? e.message : "lỗi"}`);
     } finally {
       setBusy(null);
       reload();
@@ -150,7 +173,7 @@ export function JobsSection({
       <ul className="divide-y divide-line text-sm">
         {data.jobs.map((j) => (
           <li key={j.job} className="flex flex-wrap items-center gap-2 py-2.5">
-            <Toggle checked={j.enabled} onChange={(v) => onSave({ jobsEnabled: { [j.job]: v } })} />
+            <Toggle checked={pending[j.job] ?? j.enabled} onChange={(v) => toggle(j.job, v, { jobsEnabled: { [j.job]: v } })} />
             <span className="min-w-0 flex-1">
               {JOB_LABELS[j.job as JobName]}
               <span className="block text-xs text-mute">
@@ -161,7 +184,7 @@ export function JobsSection({
               </span>
               {j.lastError && <span className="block truncate text-xs text-bad">{j.lastError}</span>}
             </span>
-            <Button size="sm" loading={busy === j.job} onClick={() => post({ action: "run", job: j.job }, j.job)}>
+            <Button size="sm" loading={busy === j.job} disabled={busy !== null && busy !== j.job} onClick={() => runJob(j.job)}>
               Chạy ngay
             </Button>
           </li>
@@ -170,8 +193,8 @@ export function JobsSection({
       <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
         <BackfillPanel initial={data.backfill} />
         <Toggle
-          checked={data.settings.cornerOddsForStarred}
-          onChange={(v) => onSave({ cornerOddsForStarred: v })}
+          checked={pending.cornerOdds ?? data.settings.cornerOddsForStarred}
+          onChange={(v) => toggle("cornerOdds", v, { cornerOddsForStarred: v })}
           label="Ghi kèo góc cho trận giải gắn sao (24 giờ tới)"
         />
         <p className="text-xs text-mute">
@@ -179,6 +202,7 @@ export function JobsSection({
         </p>
         <p className="text-xs text-mute">Nguồn thể thao: iSports. Thêm nguồn khác sau này qua một lớp chuyển đổi riêng.</p>
       </div>
+      {note && <p className="mt-2 text-xs text-good">{note}</p>}
       {err && (
         <div className="mt-2">
           <ErrorBox message={err} />

@@ -7,22 +7,28 @@ interface Row {
   name: string;
   league_id: number | null;
   is_default: boolean;
-  prompt_versions: PromptVersion[];
+  prompt_versions: Omit<PromptVersion, "content">[];
 }
 
+/** Danh sách prompt. Chỉ kéo nội dung bản mới nhất; bản cũ xem qua getPromptVersion. */
 export async function listPrompts(): Promise<PromptItem[]> {
-  const res = await db().from("prompts").select("id,name,league_id,is_default,prompt_versions(id,version,content,created_at)").order("created_at");
-  return (must(res, "đọc prompt") as Row[]).map((p) => {
-    const versions = [...p.prompt_versions].sort((a, b) => b.version - a.version);
-    return {
-      id: p.id,
-      name: p.name,
-      league_id: p.league_id,
-      is_default: p.is_default,
-      latest: versions[0],
-      versions: versions.map((v) => ({ id: v.id, version: v.version, created_at: v.created_at })),
-    };
-  });
+  const res = await db().from("prompts").select("id,name,league_id,is_default,prompt_versions(id,version,created_at)").order("created_at");
+  const rows = must(res, "đọc prompt") as Row[];
+  const sorted = rows.map((p) => ({ p, versions: [...p.prompt_versions].sort((a, b) => b.version - a.version) }));
+  const latestIds = sorted.map((x) => x.versions[0]?.id).filter((x): x is string => !!x);
+  const contents = new Map<string, string>();
+  if (latestIds.length) {
+    const vr = await db().from("prompt_versions").select("id,content").in("id", latestIds);
+    for (const v of must(vr, "đọc prompt") as { id: string; content: string }[]) contents.set(v.id, v.content);
+  }
+  return sorted.map(({ p, versions }) => ({
+    id: p.id,
+    name: p.name,
+    league_id: p.league_id,
+    is_default: p.is_default,
+    latest: { ...versions[0], content: contents.get(versions[0]?.id) ?? "" },
+    versions,
+  }));
 }
 
 export async function getPromptVersion(id: string): Promise<(PromptVersion & { prompt_id: string; prompts: { name: string } | null }) | null> {

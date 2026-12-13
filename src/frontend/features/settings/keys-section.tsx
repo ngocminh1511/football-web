@@ -14,12 +14,18 @@ const PROVIDERS: { id: Provider; name: string; hint: string }[] = [
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Lỗi");
 
-function KeyRow({ k, onChanged }: { k: ApiKeyItem; onChanged: () => void }) {
+function KeyRow({ k, others, onChanged }: { k: ApiKeyItem; others: number; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(k.label);
   const [value, setValue] = useState("");
+  // Giữ dòng khi dữ liệu tải lại (để không mất thông báo), nhưng ô tên theo tên mới khi không sửa.
+  const [lastLabel, setLastLabel] = useState(k.label);
+  if (k.label !== lastLabel) {
+    setLastLabel(k.label);
+    if (!editing) setLabel(k.label);
+  }
 
   async function run(kind: string, fn: () => Promise<string | void>) {
     setBusy(kind);
@@ -86,7 +92,16 @@ function KeyRow({ k, onChanged }: { k: ApiKeyItem; onChanged: () => void }) {
           >
             Lưu
           </Button>
-          <Button variant="ghost" size="sm" className="h-10" onClick={() => setEditing(false)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-10"
+            onClick={() => {
+              setEditing(false);
+              setLabel(k.label);
+              setValue("");
+            }}
+          >
             Hủy
           </Button>
         </div>
@@ -122,7 +137,13 @@ function KeyRow({ k, onChanged }: { k: ApiKeyItem; onChanged: () => void }) {
             className="text-bad"
             loading={busy === "del"}
             onClick={() =>
-              confirm(`Xóa khóa "${k.label}"?`) &&
+              confirm(
+                k.isActive
+                  ? others > 0
+                    ? `"${k.label || "Khóa này"}" là khóa đang dùng. Xóa thì sẽ tự chuyển sang khóa thêm gần nhất còn lại. Tiếp tục?`
+                    : `"${k.label || "Khóa này"}" là khóa duy nhất đang dùng. Xóa thì mọi chức năng cần khóa này sẽ ngừng chạy cho tới khi thêm khóa mới. Tiếp tục?`
+                  : `Xóa khóa "${k.label || "không tên"}"?`,
+              ) &&
               run("del", async () => {
                 await api(url, { method: "DELETE" });
                 onChanged();
@@ -221,7 +242,7 @@ export function KeysSection({ keys, onChanged }: { keys: ApiKeyItem[]; onChanged
       <div className="space-y-2">
         {list.length === 0 && <p className="text-sm text-mute">Chưa có khóa {p.name}.</p>}
         {list.map((k) => (
-          <KeyRow key={`${k.id}:${k.updatedAt}`} k={k} onChanged={onChanged} />
+          <KeyRow key={k.id} k={k} others={list.length - 1} onChanged={onChanged} />
         ))}
         <AddKey provider={provider} count={list.length} onAdded={onChanged} />
       </div>

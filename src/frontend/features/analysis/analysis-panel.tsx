@@ -7,6 +7,7 @@ import { useApi } from "../../lib/use-api";
 import { vnDateTime } from "../../lib/format";
 import { Badge, Button, Card, ErrorBox, Field, inputCls } from "../../components";
 import { ModelSelect } from "../settings";
+import { choosePrompt } from "@/shared/prompts";
 import { AnalysisResult } from "./result-table";
 import { MyPicks } from "./my-picks";
 
@@ -35,6 +36,13 @@ export function AnalysisPanel({
   const [cachedNote, setCachedNote] = useState(false);
 
   const prompt = prompts.data?.find((p) => p.id === promptId);
+  // Prompt máy chủ sẽ tự chọn khi để "Tự chọn" (cùng luật với máy chủ).
+  const auto = prompts.data ? choosePrompt(prompts.data, detail.match.league_id) : null;
+  const usedNote = prompt
+    ? `Sẽ dùng: ${prompt.name}, ${versionId ? `v${prompt.versions.find((v) => v.id === versionId)?.version} (bản cũ)` : `v${prompt.latest.version} (bản hiện tại)`}.`
+    : auto
+      ? `Sẽ dùng: ${auto.name}, v${auto.latest.version} — ${auto.league_id !== null && auto.league_id === detail.match.league_id ? "prompt riêng của giải này" : "prompt mặc định"}.`
+      : null;
   const body = () => ({
     provider: provider || undefined,
     model: model.trim() || undefined,
@@ -119,6 +127,7 @@ export function AnalysisPanel({
                 </option>
               ))}
             </select>
+            {usedNote && <p className="mt-1 text-[11px] text-mute">{usedNote}</p>}
           </Field>
           {prompt && (
             <Field label="Phiên bản">

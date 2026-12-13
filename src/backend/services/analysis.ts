@@ -1,7 +1,8 @@
 import "server-only";
 import { isHandicap, type Provider, type Selection } from "@/shared/constants";
 import type { AnalyzeRequest } from "@/shared/schemas";
-import type { AnalyzeResponse, MatchDetail, PromptItem } from "@/shared/types";
+import type { AnalyzeResponse, MatchDetail } from "@/shared/types";
+import { choosePrompt } from "@/shared/prompts";
 import { findAnalysisByHash, insertAnalysis } from "../db/analyses";
 import { replaceAiPicks, type PickInsert } from "../db/picks";
 import { getPromptVersion, listPrompts } from "../db/prompts";
@@ -14,10 +15,6 @@ import { toSummary } from "./analysis-history";
 import { getAppSettings } from "./settings";
 import { requireProviderKey } from "./api-keys";
 
-/** Prompt dùng cho trận: prompt riêng của giải nếu có, không thì prompt mặc định. */
-function choosePrompt(prompts: PromptItem[], leagueId: number | null): PromptItem | null {
-  return prompts.find((p) => leagueId !== null && p.league_id === leagueId) ?? prompts.find((p) => p.is_default) ?? prompts[0] ?? null;
-}
 
 /** Bước 1–2: lấy đủ dữ liệu, ghi phần thiếu, đóng băng và tính xác suất. */
 export function buildInput(d: MatchDetail): AnalysisInput {

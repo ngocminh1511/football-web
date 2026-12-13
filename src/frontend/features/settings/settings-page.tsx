@@ -140,7 +140,7 @@ export function SettingsPage() {
         {key === "keys" && <KeysSection keys={data.keys} onChanged={() => reload()} />}
         {key === "model" && <ModelSection settings={data.settings} keys={data.keys} onSave={saveSettings} />}
         {key === "prompts" && <PromptsSection leagues={data.leagues} />}
-        {key === "leagues" && <LeaguesSection leagues={data.leagues} />}
+        {key === "leagues" && <LeaguesSection leagues={data.leagues} onChange={(fn) => setData((d) => (d ? { ...d, leagues: fn(d.leagues) } : d))} />}
         {key === "load" && <ManualLoadSection />}
         {key === "jobs" && <JobsSection data={data} onSave={saveSettings} reload={() => reload()} />}
       </>

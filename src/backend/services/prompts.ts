@@ -9,6 +9,11 @@ export { listPrompts };
 /** Lưu prompt: nội dung đổi thì tạo phiên bản mới (bản cũ vẫn xem được). */
 export async function savePrompt(input: PromptSaveInput): Promise<PromptItem[]> {
   let id = input.id;
+  // Mỗi giải chỉ một prompt riêng, nếu không máy chủ không biết dùng prompt nào.
+  if (input.leagueId != null) {
+    const clash = (await listPrompts()).find((p) => p.league_id === input.leagueId && p.id !== id);
+    if (clash) throw new HttpError(400, `Giải này đã có prompt riêng "${clash.name}". Bỏ gán giải ở prompt đó trước.`);
+  }
   if (!id) {
     id = await createPrompt(input.name, input.leagueId ?? null);
     await addPromptVersion(id, input.content);
