@@ -1,4 +1,5 @@
 import "server-only";
+import { matchesQuery } from "@/shared/text";
 import { pendingScheduleIds } from "../db/schedules";
 import { JOBS, statusGroup, type StatusGroup } from "@/shared/constants";
 import type { MatchListItem, MatchListResponse, NotableMatch, SystemAlert } from "@/shared/types";
@@ -107,16 +108,12 @@ export async function listMatches(f: ListFilter): Promise<MatchListResponse> {
   const waiting = new Set(scheduled);
   const all = waiting.size ? rows.map((m) => (waiting.has(m.id) ? { ...m, analysis_scheduled: true } : m)) : rows;
   const notable = scoreNotable(all);
-  const q = f.q?.trim().toLowerCase();
+  const q = f.q?.trim() ?? "";
   const matches = all.filter(
     (m) =>
       (f.leagueId === undefined || m.league_id === f.leagueId) &&
       (f.status === undefined || statusGroup(m.status) === f.status) &&
-      (!q ||
-        m.home_name.toLowerCase().includes(q) ||
-        m.away_name.toLowerCase().includes(q) ||
-        m.league_name.toLowerCase().includes(q) ||
-        (m.league_short ?? "").toLowerCase().includes(q)),
+      matchesQuery(q, m.home_name, m.away_name, m.league_name, m.league_short),
   );
   return { date: f.date, matches, notable, alerts, hasStarred: all.some((m) => m.league_starred) };
 }

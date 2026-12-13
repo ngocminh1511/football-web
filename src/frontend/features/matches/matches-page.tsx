@@ -1,4 +1,5 @@
 "use client";
+import { matchesQuery } from "@/shared/text";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import type { MatchListItem, MatchListResponse } from "@/shared/types";
@@ -85,12 +86,12 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
 
   // Lọc mọi thứ trừ trạng thái (để chip trạng thái đếm đúng), rồi mới lọc trạng thái.
   const base = useMemo(() => {
-    const q = filters.q.trim().toLowerCase();
+    const q = filters.q.trim();
     return all.filter((m) => {
       const h = vnHour(m.kickoff_utc);
       if (h < filters.hourFrom || h >= filters.hourTo) return false;
       if (filters.leagueIds.length && (m.league_id === null || !filters.leagueIds.includes(m.league_id))) return false;
-      if (q && ![m.home_name, m.away_name, m.league_name, m.league_short ?? ""].some((s) => s.toLowerCase().includes(q))) return false;
+      if (q && !matchesQuery(q, m.home_name, m.away_name, m.league_name, m.league_short)) return false;
       return true;
     });
   }, [all, filters.q, filters.hourFrom, filters.hourTo, filters.leagueIds]);

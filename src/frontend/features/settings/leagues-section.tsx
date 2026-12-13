@@ -1,4 +1,5 @@
 "use client";
+import { matchesQuery } from "@/shared/text";
 import { useMemo, useState } from "react";
 import type { League } from "@/shared/types";
 import { api } from "../../lib/api";
@@ -14,8 +15,7 @@ export function LeaguesSection({ leagues, onChange }: { leagues: League[]; onCha
   const [q, setQ] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const list = s ? leagues.filter((l) => l.name.toLowerCase().includes(s) || (l.short_name ?? "").toLowerCase().includes(s)) : leagues.filter((l) => l.is_starred);
+    const list = q.trim() ? leagues.filter((l) => matchesQuery(q, l.name, l.short_name)) : leagues.filter((l) => l.is_starred);
     return list.slice(0, 100);
   }, [leagues, q]);
 

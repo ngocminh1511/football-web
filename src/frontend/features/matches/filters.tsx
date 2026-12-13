@@ -1,4 +1,5 @@
 "use client";
+import { matchesQuery } from "@/shared/text";
 import { useState } from "react";
 import { statusGroup, type StatusGroup } from "@/shared/constants";
 import type { MatchListItem } from "@/shared/types";
@@ -132,8 +133,7 @@ export function LeagueList({
   onStar?: (id: number, starred: boolean) => void;
 }) {
   const [q, setQ] = useState("");
-  const qq = q.trim().toLowerCase();
-  const shown = leagues.filter((l) => !qq || l.name.toLowerCase().includes(qq));
+  const shown = leagues.filter((l) => matchesQuery(q, l.name));
   const starred = shown.filter((l) => l.starred);
   const others = shown.filter((l) => !l.starred);
   const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
