@@ -47,6 +47,12 @@ let cachedKey: { id: string; value: string; at: number } | null = null;
 
 /** Cờ "hết lượt hôm nay" gắn với từng khóa: đổi sang khóa khác thì gọi lại được ngay. */
 const quotaKey = (keyId: string) => `quota:isports:${keyId}`;
+/** Khóa này đã bị đánh dấu hết lượt hôm nay chưa (để cảnh báo đúng khóa đang dùng). */
+export async function isQuotaExhausted(keyId: string): Promise<boolean> {
+  const q = await getCache<null>(quotaKey(keyId));
+  return !!q && Date.parse(q.expires_at) > Date.now();
+}
+
 const QUOTA_MSG = "Đã hết lượt gọi iSports hôm nay (gói dùng thử 200 lần/ngày). Lượt mới có lại sau 7h sáng giờ Việt Nam; phần đã lưu vẫn xem được.";
 
 /** Giây còn lại tới 0h GMT+0 (lúc iSports cấp lại lượt gọi). */

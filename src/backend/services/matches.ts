@@ -7,6 +7,7 @@ import { getMatch, listMatchesBetween, setPinned } from "../db/matches";
 import { recentJobLogs } from "../db/job-logs";
 import { getSetting } from "../db/settings";
 import { listKeyMeta } from "../db/api-keys";
+import { isQuotaExhausted } from "../isports";
 import { HttpError } from "../security/auth";
 
 export interface ListFilter {
@@ -75,10 +76,21 @@ export async function systemAlerts(): Promise<SystemAlert[]> {
     getSetting<{ mb: number }>("db_size"),
     listKeyMeta(),
   ]);
+  // Lỗi hết lượt iSports chỉ còn đúng khi khóa ĐANG DÙNG hết lượt (đổi khóa thì bỏ cảnh báo cũ).
+  const activeIsports = secrets.find((s) => s.provider === "isports" && s.is_active);
+  const activeOut = activeIsports ? await isQuotaExhausted(activeIsports.id).catch(() => false) : false;
+  const quotaErr = (e: string | null) => !!e && e.includes("hết lượt");
   for (const [job, l] of logs) {
     if (l.length === 3 && l.every((x) => x.ok === false)) {
+      if (quotaErr(l[0].error) && !activeOut) continue;
       alerts.push({ level: "error", message: `Việc nền "${job}" lỗi 3 lần liền: ${l[0].error ?? ""}` });
     }
+  }
+  if (activeOut) {
+    alerts.push({
+      level: "warn",
+      message: `Khóa iSports đang dùng ("${activeIsports!.label || "không tên"}") đã hết lượt hôm nay. Đổi sang khóa khác trong Cài đặt, hoặc chờ sau 7h sáng.`,
+    });
   }
   if (size && size.mb > 400) alerts.push({ level: "warn", message: `Database đã dùng ${size.mb.toFixed(0)} MB / 500 MB.` });
   if (!secrets.some((s) => s.provider === "isports" && s.is_active)) alerts.push({ level: "warn", message: "Chưa có khóa iSports đang dùng: vào Cài đặt để thêm khóa." });

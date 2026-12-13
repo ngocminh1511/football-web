@@ -1,7 +1,7 @@
 import "server-only";
 import { isportsGet, type FetchOptions } from "./client";
 
-export { IsportsError, forgetApiKey, probeIsportsKey, type FetchResult } from "./client";
+export { IsportsError, forgetApiKey, isQuotaExhausted, probeIsportsKey, type FetchResult } from "./client";
 export * from "./parse";
 
 type Opt = Partial<FetchOptions>;
