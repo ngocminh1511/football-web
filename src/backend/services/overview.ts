@@ -5,11 +5,11 @@ import { picksBetween } from "../db/picks";
 import { getMatches, pinnedMatchesBetween } from "../db/matches";
 import { starredLeagues } from "../db/leagues";
 import { listMatches } from "./matches";
-import { catchUpSettlement } from "./catch-up";
+import { PAGE_REFRESH, catchUpResults } from "./catch-up";
 
 /** Trang Dự đoán: trận đáng chú ý và mọi nhận định của một ngày (giờ Việt Nam). */
 export async function getPredictions(date: string): Promise<PredictionsResponse> {
-  await catchUpSettlement();
+  await catchUpResults(PAGE_REFRESH);
   const { from, to } = vnDayRangeUtc(date);
   const [list, picks] = await Promise.all([listMatches({ date }), picksBetween(from, to)]);
   const byId = new Map(list.matches.map((m) => [m.id, m]));
@@ -27,6 +27,7 @@ export async function getPredictions(date: string): Promise<PredictionsResponse>
 
 /** Trang Theo dõi: trận đang theo dõi từ 7 ngày trước đến 7 ngày tới, và các giải gắn sao. */
 export async function getFollowing(): Promise<FollowingResponse> {
+  await catchUpResults(PAGE_REFRESH);
   const today = vnDate();
   const from = vnDayRangeUtc(addDays(today, -7)).from;
   const to = vnDayRangeUtc(addDays(today, 7)).to;

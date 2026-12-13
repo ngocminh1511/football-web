@@ -75,6 +75,33 @@ export async function upsertMatches(rows: MatchUpsert[]): Promise<void> {
   }
 }
 
+/** Chỉ ghi trạng thái, tỷ số, góc (từ livescores, có thể thiếu các cột khác). */
+export async function updateMatchLive(
+  rows: Pick<MatchUpsert, "id" | "status" | "home_score" | "away_score" | "home_half_score" | "away_half_score" | "home_corners" | "away_corners">[],
+): Promise<void> {
+  const now = new Date().toISOString();
+  await Promise.all(
+    rows.map(async (r) =>
+      must(
+        await db()
+          .from("matches")
+          .update({
+            status: r.status,
+            home_score: r.home_score,
+            away_score: r.away_score,
+            home_half_score: r.home_half_score,
+            away_half_score: r.away_half_score,
+            home_corners: r.home_corners,
+            away_corners: r.away_corners,
+            updated_at: now,
+          })
+          .eq("id", r.id),
+        "ghi tỷ số trực tiếp",
+      ),
+    ),
+  );
+}
+
 export async function setPinned(id: number, pinned: boolean): Promise<void> {
   must(await db().from("matches").update({ is_pinned: pinned }).eq("id", id), "ghim trận");
 }

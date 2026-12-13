@@ -8,16 +8,21 @@ import { getAppSettings } from "../services/settings";
 
 const BUDGET_MS = 230_000; // Vercel gói miễn phí: tối đa 300 giây mỗi lần chạy.
 
-/** Ghi kèo bàn và góc khi đổi, cho trận ghim hoặc đã có nhận định mà chưa đá. */
+/** Chỉ ghi kèo cho trận đá trong 2 giờ tới (lịch 30 phút/lần): đủ có kèo đóng cửa mà không tốn lượt. */
+const WINDOW_MS = 2 * 3_600_000;
+
+/**
+ * Ghi kèo bàn và góc khi đổi, cho trận ghim hoặc đã có nhận định, sắp đá trong 2 giờ tới.
+ * Mở chi tiết trận cũng lấy kèo mới và ghi vào lịch sử, nên không cần gọi thường xuyên hơn.
+ */
 export async function oddsJob() {
   const started = Date.now();
   const now = new Date().toISOString();
-  const week = new Date(Date.now() + 7 * 86_400_000).toISOString();
+  const soon = new Date(Date.now() + WINDOW_MS).toISOString();
   const settings = await getAppSettings();
-  const ids = new Set<number>([...(await pinnedUpcomingIds(now, week)), ...(await analyzedUpcomingMatchIds(now, week))]);
+  const ids = new Set<number>([...(await pinnedUpcomingIds(now, soon)), ...(await analyzedUpcomingMatchIds(now, soon))]);
   if (settings.cornerOddsForStarred) {
-    const day = new Date(Date.now() + 86_400_000).toISOString();
-    for (const id of await upcomingIdsInLeagues(await starredLeagueIds(), now, day)) ids.add(id);
+    for (const id of await upcomingIdsInLeagues(await starredLeagueIds(), now, soon)) ids.add(id);
   }
 
   let done = 0;

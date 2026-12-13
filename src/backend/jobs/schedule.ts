@@ -4,6 +4,7 @@ import { getSourceUpdated, upsertMatches } from "../db/matches";
 import { getSetting, setSetting } from "../db/settings";
 import { fetchSchedule, parseSchedule } from "../isports";
 import { utcDate } from "./runner";
+import { vnDate, vnDayRangeUtc } from "@/shared/time";
 
 type State = Record<string, string>; // ngày → lần lấy cuối (ISO)
 
@@ -26,24 +27,22 @@ export async function ingestScheduleDay(date: string) {
 }
 
 /**
- * Mỗi 5 phút lấy lịch một ngày: hôm nay nếu đã cũ hơn 10 phút,
- * nếu chưa thì ngày lâu nhất chưa cập nhật trong khoảng hôm qua … 6 ngày tới.
+ * Lịch trận: mỗi ngày trong khoảng hôm kia … 6 ngày tới chỉ lấy MỘT lần mỗi ngày (giờ Việt Nam),
+ * mỗi lượt chạy lấy một ngày (ưu tiên hôm nay, rồi ngày gần nhất). Lịch gọi mỗi giờ nên khoảng
+ * 9 giờ sáng là đủ cả 9 ngày; các lượt sau không gọi iSports.
  * (Thêm hôm kia vì ngày Việt Nam trải qua hai ngày GMT+0.)
+ * Tỷ số trận mình theo dõi / có nhận định do việc "settle" cập nhật; xem chi tiết trận thì lấy mới riêng trận đó.
  */
 export async function scheduleJob() {
   const state = (await getSetting<State>("schedule_state")) ?? {};
-  const today = utcDate();
-  const window = [-2, -1, 0, 1, 2, 3, 4, 5, 6].map((d) => utcDate(d));
-  const age = (d: string) => (state[d] ? Date.now() - Date.parse(state[d]) : Infinity);
-
-  let date = today;
-  if (age(today) < 10 * 60_000) {
-    date = window.reduce((best, d) => (age(d) > age(best) ? d : best), window[0]);
-  }
+  const todayStart = vnDayRangeUtc(vnDate()).from;
+  const order = [0, 1, -1, 2, 3, 4, 5, 6, -2].map((d) => utcDate(d));
+  const date = order.find((d) => !state[d] || state[d] < todayStart);
+  if (!date) return { idle: true, reason: "đã lấy đủ lịch hôm nay" };
   const result = await ingestScheduleDay(date);
 
   const next: State = {};
-  for (const d of window) if (state[d]) next[d] = state[d];
+  for (const d of order) if (state[d]) next[d] = state[d];
   next[date] = new Date().toISOString();
   await setSetting("schedule_state", next);
   return result;

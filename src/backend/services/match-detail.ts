@@ -1,5 +1,5 @@
 import "server-only";
-import { COMPANY_IDS, COMPANIES, MARKETS, statusGroup } from "@/shared/constants";
+import { COMPANY_IDS, COMPANIES, FINISHED_STATUS, MARKETS, VOID_STATUSES, statusGroup } from "@/shared/constants";
 import type {
   FormMatch,
   GenericTable,
@@ -161,16 +161,14 @@ export function standingSummary(table: GenericTable | null, match: MatchListItem
 }
 
 /**
- * Lấy trạng thái, tỷ số, góc mới nhất của đúng trận đang mở (1 lượt iSports, cache 30 giây),
- * không chờ việc nền cập nhật lịch. Chỉ gọi khi trận sắp đá (từ 15 phút trước giờ bóng lăn)
- * hoặc đang đá, hay khi bấm Làm mới; trận đã xong, hoãn, hủy thì giữ dữ liệu trong database.
+ * Lấy trạng thái, giờ đá, tỷ số, góc mới nhất của đúng trận đang mở (1 lượt iSports, cache 30 giây),
+ * không chờ việc nền cập nhật lịch. Gọi mỗi khi mở trận chưa có kết quả cuối (sắp đá, đang đá, hoãn);
+ * trận đã xong hoặc hủy thì giữ dữ liệu trong database (trừ khi bấm Làm mới).
  * Lỗi (hết lượt, đang giới hạn gọi) thì dùng dữ liệu cũ.
  */
 async function refreshMatchRow(match: MatchListItem, force: boolean): Promise<MatchListItem> {
-  const g = statusGroup(match.status);
-  const sinceKickoff = Date.now() - Date.parse(match.kickoff_utc);
-  const due = g === "live" || (g === "upcoming" && sinceKickoff > -15 * 60_000 && sinceKickoff < 8 * 3_600_000);
-  if (!due && !force) return match;
+  const final = match.status === FINISHED_STATUS || VOID_STATUSES.includes(match.status);
+  if (final && !force) return match;
   try {
     const r = await fetchMatchesById([match.id], { onLimit: "stale", maxWait: 8, force });
     const row = parseSchedule(r.data).matches.find((x) => x.id === match.id);

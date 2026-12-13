@@ -73,10 +73,10 @@ export function statusGroup(status: number): StatusGroup {
 export const JOBS = ["schedule", "stats", "odds", "settle", "cleanup", "backfill", "analyze"] as const;
 export type JobName = (typeof JOBS)[number];
 export const JOB_LABELS: Record<JobName, string> = {
-  schedule: "Lịch trận (5 phút)",
-  stats: "Chỉ số (30 phút)",
-  odds: "Kèo trận theo dõi/đã phân tích (5 phút)",
-  settle: "Chấm nhận định (10 phút)",
+  schedule: "Lịch trận (mỗi ngày lấy 1 lần)",
+  stats: "Chỉ số hôm qua, hôm kia (mỗi ngày)",
+  odds: "Kèo trận theo dõi/đã phân tích, 2 giờ trước trận (30 phút)",
+  settle: "Kết quả trận của mình + chấm nhận định (15 phút)",
   cleanup: "Dọn dữ liệu (mỗi ngày)",
   backfill: "Nạp bù 30 ngày",
   analyze: "Phân tích đã hẹn + thông báo (5 phút)",

@@ -14,6 +14,9 @@ export const fetchSchedule = (date: string, o: Opt = {}) =>
 export const fetchMatchesById = (matchIds: number[], o: Opt = {}) =>
   isportsGet("schedule", { matchId: [...matchIds].sort((a, b) => a - b).join(",") }, { ttl: 30, ...o });
 
+/** Mọi trận đang đá (trạng thái, tỷ số, góc), 1 lượt gọi. */
+export const fetchLivescores = (o: Opt = {}) => isportsGet("livescores", {}, { ttl: 50, ...o });
+
 /** Chỉ số trận theo ngày (lấy lại được tối đa một tháng). */
 export const fetchStats = (date: string, o: Opt = {}) => isportsGet("stats", { date }, { ttl: 60, onLimit: "wait", ...o });
 

@@ -16,3 +16,4 @@ export { markBackfillDone, runNamedJob, startBackfill } from "./jobs";
 export { loadDay } from "./services/data-load";
 export { scheduleAnalysis, cancelScheduledAnalysis } from "./services/schedule";
 export { getPushPublicKey, subscribePush, unsubscribePush, sendTestPush } from "./services/push";
+export { refreshLive } from "./services/catch-up";

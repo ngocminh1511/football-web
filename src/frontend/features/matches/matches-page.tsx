@@ -42,7 +42,7 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
   const selected = params.get("m") ? Number(params.get("m")) : null;
   const [filters, setFilters] = useState<MatchFilters>({ ...DEFAULT_FILTERS, status: live ? "live" : "all" });
   const [sheet, setSheet] = useState(false);
-  const { data, setData, error, loading, reload } = useApi<MatchListResponse>(`/api/matches?date=${date}`);
+  const { data, setData, error, loading, reload } = useApi<MatchListResponse>(`/api/matches?date=${date}${live ? "&live=1" : ""}`);
   const loader = useDataLoader();
   // Độ rộng cột trái (giải) và cột phải (chi tiết trận) trên máy tính; cột giữa lấy phần còn lại.
   const cols = useColumnWidths("matches.columns", {

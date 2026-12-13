@@ -11,15 +11,15 @@ export async function ingestStatsDay(date: string) {
   return { date, received: rows.length, written };
 }
 
-/** Mỗi 30 phút lấy chỉ số hôm nay; mỗi ngày một lần lấy lại hôm qua và hôm kia. */
+/**
+ * Chỉ số (xG, sút, góc) cho lịch sử của mô hình: mỗi ngày một lần lấy hôm qua và hôm kia (GMT+0),
+ * lúc các trận đã đá xong. 2 lượt iSports mỗi ngày.
+ */
 export async function statsJob() {
-  const out = [await ingestStatsDay(utcDate())];
   const today = utcDate();
   const last = await getSetting<string>("stats_refetch_date");
-  if (last !== today) {
-    out.push(await ingestStatsDay(utcDate(-1)));
-    out.push(await ingestStatsDay(utcDate(-2)));
-    await setSetting("stats_refetch_date", today);
-  }
+  if (last === today) return { idle: true, reason: "đã lấy hôm nay" };
+  const out = [await ingestStatsDay(utcDate(-1)), await ingestStatsDay(utcDate(-2))];
+  await setSetting("stats_refetch_date", today);
   return out;
 }

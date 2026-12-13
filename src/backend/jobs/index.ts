@@ -4,10 +4,10 @@ import { backfillJob } from "./backfill";
 import { cleanupJob } from "./cleanup";
 import { oddsJob } from "./odds";
 import { scheduleJob } from "./schedule";
-import { settleJob } from "./settle";
 import { statsJob } from "./stats";
 import { runJob } from "./runner";
 import { runScheduledAnalyses } from "../services/schedule";
+import { settleWithResults } from "../services/catch-up";
 import { pendingSchedules } from "../db/schedules";
 import { SCHEDULE_LINEUP_FROM_MIN } from "@/shared/constants";
 
@@ -19,7 +19,7 @@ const JOB_FNS: Record<JobName, () => Promise<unknown>> = {
   schedule: scheduleJob,
   stats: statsJob,
   odds: oddsJob,
-  settle: settleJob,
+  settle: settleWithResults,
   cleanup: cleanupJob,
   backfill: backfillJob,
   analyze: runScheduledAnalyses,

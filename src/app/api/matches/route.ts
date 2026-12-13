@@ -1,4 +1,4 @@
-import { HttpError, handle, listMatches } from "@/backend/api";
+import { HttpError, handle, listMatches, refreshLive } from "@/backend/api";
 import { vnDate } from "@/shared/time";
 import type { StatusGroup } from "@/shared/constants";
 
@@ -10,6 +10,8 @@ export const GET = handle(async (req: Request) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, "Ngày không hợp lệ.");
   const league = u.searchParams.get("league");
   const status = u.searchParams.get("status") as StatusGroup | null;
+  // Trang "Đang đá": lấy tỷ số trực tiếp trước khi đọc database.
+  if (u.searchParams.get("live") === "1") await refreshLive();
   return listMatches({
     date,
     leagueId: league ? Number(league) : undefined,

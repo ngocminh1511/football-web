@@ -5,7 +5,7 @@ import { vnDate, vnDayRangeUtc } from "@/shared/time";
 import { listLeagues } from "../db/leagues";
 import { settledPicks, type PerformancePickRow } from "../db/picks";
 import { listPrompts } from "../db/prompts";
-import { catchUpSettlement } from "./catch-up";
+import { PAGE_REFRESH, catchUpResults } from "./catch-up";
 
 export interface PerformanceFilter {
   market?: Market;
@@ -39,7 +39,7 @@ function bucket(source: Source, rows: PerformancePickRow[]): PerformanceBucket {
 }
 
 export async function getPerformance(f: PerformanceFilter): Promise<PerformanceResponse> {
-  await catchUpSettlement();
+  await catchUpResults(PAGE_REFRESH);
   const [rowsAll, leagues, prompts] = await Promise.all([
     settledPicks({
       market: f.market,
