@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MARKETS, PROVIDERS, SELECTIONS } from "./constants";
+import { MARKETS, PROVIDERS, SCHEDULE_MODES, SELECTIONS } from "./constants";
 
 /** Mẫu JSON model phải trả về (mục 6 của đặc tả). */
 export const analysisMarketSchema = z.object({
@@ -77,3 +77,18 @@ export const promptSaveSchema = z.object({
   isDefault: z.boolean().optional(),
 });
 export type PromptSaveInput = z.infer<typeof promptSaveSchema>;
+
+export const scheduleRequestSchema = z.object({
+  mode: z.enum(SCHEDULE_MODES),
+  provider: z.enum(PROVIDERS).optional(),
+  model: z.string().min(1).max(100).optional(),
+  promptVersionId: z.string().uuid().optional(),
+});
+export type ScheduleRequest = z.infer<typeof scheduleRequestSchema>;
+
+/** PushSubscription.toJSON() của trình duyệt. */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.string().url().max(2000),
+  keys: z.object({ p256dh: z.string().min(1).max(500), auth: z.string().min(1).max(200) }),
+});
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;

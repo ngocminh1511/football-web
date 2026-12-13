@@ -70,7 +70,7 @@ export function statusGroup(status: number): StatusGroup {
   return "other";
 }
 
-export const JOBS = ["schedule", "stats", "odds", "settle", "cleanup", "backfill"] as const;
+export const JOBS = ["schedule", "stats", "odds", "settle", "cleanup", "backfill", "analyze"] as const;
 export type JobName = (typeof JOBS)[number];
 export const JOB_LABELS: Record<JobName, string> = {
   schedule: "Lịch trận (5 phút)",
@@ -79,7 +79,20 @@ export const JOB_LABELS: Record<JobName, string> = {
   settle: "Chấm nhận định (10 phút)",
   cleanup: "Dọn dữ liệu (mỗi ngày)",
   backfill: "Nạp bù 30 ngày",
+  analyze: "Phân tích đã hẹn + thông báo (5 phút)",
 };
+
+/** Hẹn phân tích: khi có đội hình (muộn nhất 30 phút trước trận) hoặc đúng 30 phút trước trận. */
+export const SCHEDULE_MODES = ["lineup", "before30"] as const;
+export type ScheduleMode = (typeof SCHEDULE_MODES)[number];
+export const SCHEDULE_MODE_LABELS: Record<ScheduleMode, string> = {
+  lineup: "Khi có đội hình",
+  before30: "30 phút trước trận",
+};
+/** Chạy muộn nhất bao nhiêu phút trước giờ bóng lăn. */
+export const SCHEDULE_DEADLINE_MIN = 30;
+/** Bắt đầu kiểm tra đội hình từ bao nhiêu phút trước giờ bóng lăn (đội hình chính thức thường có trước ~60 phút). */
+export const SCHEDULE_LINEUP_FROM_MIN = 65;
 
 export const NA = "KHÔNG CÓ";
 

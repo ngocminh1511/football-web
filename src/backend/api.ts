@@ -14,3 +14,5 @@ export { listProviderModels, listApiKeys, addApiKey, updateApiKey, removeApiKey,
 export { listPrompts, savePrompt, removePrompt, promptVersion } from "./services/prompts";
 export { markBackfillDone, runNamedJob, startBackfill } from "./jobs";
 export { loadDay } from "./services/data-load";
+export { scheduleAnalysis, cancelScheduledAnalysis } from "./services/schedule";
+export { getPushPublicKey, subscribePush, unsubscribePush, sendTestPush } from "./services/push";

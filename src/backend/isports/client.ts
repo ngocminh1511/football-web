@@ -115,7 +115,9 @@ export async function isportsGet<T = unknown>(
     if (cached && (opts.onLimit ?? "stale") === "stale") {
       return { data: cached.body, fetchedAt: cached.fetched_at, fromCache: true, stale: true };
     }
-    if (waitMs > (opts.maxWait ?? 65) * 1000) throw new IsportsError(`Đang giới hạn gọi ${path}, thử lại sau.`);
+    if (waitMs > (opts.maxWait ?? 65) * 1000) {
+      throw new IsportsError(`iSports chỉ cho gọi ${path} mỗi ${Math.round(interval / 1000)} giây; bấm Làm mới sau khoảng ${Math.ceil(waitMs / 1000)} giây.`);
+    }
     await sleep(waitMs + 200);
   }
   await setCache(`rl:${path}`, null, Math.ceil(interval / 1000) + 5);

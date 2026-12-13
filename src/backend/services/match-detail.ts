@@ -34,6 +34,7 @@ import {
   type FetchResult,
 } from "../isports";
 import { leagueAverages, teamSummary } from "../calc/averages";
+import { getSchedule, toScheduled } from "../db/schedules";
 import { computeProbabilities } from "../calc/probabilities";
 import { HttpError } from "../security/auth";
 import { listAnalysisSummaries } from "./analysis-history";
@@ -92,13 +93,18 @@ export interface OddsBundle {
   history: OddsPoint[];
 }
 
-/** Kèo bàn (mở cửa + hiện tại) và kèo góc (hiện tại). Chỉ gọi iSports khi trận chưa đá. */
+/**
+ * Kèo bàn (mở cửa + hiện tại) và kèo góc (hiện tại). Gọi iSports khi trận chưa đá hoặc đang đá
+ * (lúc đang đá là kèo trong trận); trận đã xong thì dùng kèo đã lưu.
+ * Kèo trong trận cũng được ghi vào lịch sử; kèo đóng cửa để chấm điểm chỉ lấy bản trước giờ bóng lăn.
+ */
 export async function loadOdds(match: MatchListItem, force: boolean): Promise<OddsBundle> {
-  const upcoming = statusGroup(match.status) === "upcoming";
+  const g = statusGroup(match.status);
+  const upcoming = g === "upcoming";
   let lines: OddsLine[] = [];
   const errors: string[] = [];
   let fetchedAt: string | null = null;
-  if (upcoming) {
+  if (upcoming || g === "live") {
     const [all, ch, ct] = await Promise.all([
       settle(fetchOddsAll(match.id, { ...USER, force })),
       settle(fetchCornerHandicap(match.id, { ...USER, force })),
@@ -122,7 +128,13 @@ export async function loadOdds(match: MatchListItem, force: boolean): Promise<Od
   lines = sortOdds(lines);
   const section: Section<OddsLine[]> = lines.length
     ? { data: lines, missing: errors.length ? errors.join(" · ") : null, fetchedAt }
-    : missing(errors.length ? errors.join(" · ") : upcoming ? "iSports không có kèo cho trận này." : "Không có kèo đã lưu.");
+    : missing(
+        errors.length
+          ? errors.join(" · ")
+          : upcoming || g === "live"
+            ? "iSports không có kèo cho trận này."
+            : "Không có kèo đã lưu (trận đã xong, và chưa ghi kèo trước giờ bóng lăn).",
+      );
   return { section, history };
 }
 
@@ -186,7 +198,7 @@ export async function getMatchDetail(id: number, opts: { refresh?: boolean } = {
   const match = await refreshMatchRow(stored, force);
   const since = new Date(Date.parse(match.kickoff_utc) - 365 * 86_400_000).toISOString();
 
-  const [odds, analysis, standing, lineups, injuries, history, thisStats, analyses, picks] = await Promise.all([
+  const [odds, analysis, standing, lineups, injuries, history, thisStats, analyses, picks, schedule] = await Promise.all([
     loadOdds(match, force),
     settle(fetchAnalysis(id, { ...USER, force })),
     match.league_id !== null ? settle(fetchStanding(match.league_id, { ...USER, force })) : Promise.resolve(null),
@@ -196,6 +208,7 @@ export async function getMatchDetail(id: number, opts: { refresh?: boolean } = {
     getStats(id),
     listAnalysisSummaries(id),
     listPicksForMatch(id),
+    getSchedule(id).catch(() => null),
   ]);
 
   // Phong độ và đối đầu
@@ -259,6 +272,7 @@ export async function getMatchDetail(id: number, opts: { refresh?: boolean } = {
     analyses,
     myPicks: picks.filter((p) => p.source === "me"),
     locked: Date.now() >= Date.parse(match.kickoff_utc),
+    schedule: schedule ? toScheduled(schedule) : null,
   };
 }
 

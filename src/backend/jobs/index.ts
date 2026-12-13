@@ -7,6 +7,9 @@ import { scheduleJob } from "./schedule";
 import { settleJob } from "./settle";
 import { statsJob } from "./stats";
 import { runJob } from "./runner";
+import { runScheduledAnalyses } from "../services/schedule";
+import { pendingSchedules } from "../db/schedules";
+import { SCHEDULE_LINEUP_FROM_MIN } from "@/shared/constants";
 
 import { getBackfillState } from "./backfill";
 
@@ -19,10 +22,16 @@ const JOB_FNS: Record<JobName, () => Promise<unknown>> = {
   settle: settleJob,
   cleanup: cleanupJob,
   backfill: backfillJob,
+  analyze: runScheduledAnalyses,
 };
 
 export async function runNamedJob(name: JobName, opts: { manual?: boolean } = {}) {
   // Hàng đợi nạp bù rỗng thì không ghi log (lịch gọi mỗi 2 phút).
   if (name === "backfill" && !(await getBackfillState()).queue.length) return { idle: true };
+  // Không có lịch hẹn nào sắp tới thì cũng không ghi log (lịch gọi mỗi 5 phút).
+  if (name === "analyze" && !opts.manual) {
+    const soon = new Date(Date.now() + (SCHEDULE_LINEUP_FROM_MIN + 1) * 60_000).toISOString();
+    if (!(await pendingSchedules(soon)).length) return { idle: true };
+  }
   return runJob(name, JOB_FNS[name], opts);
 }

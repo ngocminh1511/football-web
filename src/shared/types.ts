@@ -1,4 +1,4 @@
-import type { JobName, Market, Provider, Selection, Source } from "./constants";
+import type { JobName, Market, Provider, ScheduleMode, Selection, Source } from "./constants";
 import type { AnalysisOutput } from "./schemas";
 
 export interface League {
@@ -207,6 +207,26 @@ export interface MatchDetail {
   analyses: AnalysisSummary[];
   myPicks: PickRow[];
   locked: boolean;
+  /** Lịch hẹn phân tích của trận (nếu có). */
+  schedule: ScheduledAnalysis | null;
+}
+
+export type ScheduleStatus = "pending" | "running" | "done" | "failed" | "cancelled" | "missed";
+
+export interface ScheduledAnalysis {
+  matchId: number;
+  mode: ScheduleMode;
+  status: ScheduleStatus;
+  provider: Provider | null;
+  model: string | null;
+  kickoffUtc: string;
+  /** Giờ chạy muộn nhất (30 phút trước trận). */
+  deadlineUtc: string;
+  analysisId: string | null;
+  error: string | null;
+  ranAt: string | null;
+  notifiedAt: string | null;
+  createdAt: string;
 }
 
 export interface AnalysisSummary {

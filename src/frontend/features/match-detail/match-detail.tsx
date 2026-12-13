@@ -11,6 +11,7 @@ import { AnalysisPanel } from "../analysis";
 import { OddsTab } from "./odds-tab";
 import { ProbabilityTab } from "./probability-tab";
 import { ContextTab, FormTab, LineupTab, StatsTab } from "./info-tabs";
+import { AnalyzeSheet, ScheduleBanner, canSchedule } from "./analyze-sheet";
 
 const TABS = [
   { key: "odds", label: "Kèo" },
@@ -65,6 +66,12 @@ export function MatchDetailView({ id, embedded = false, onClose }: { id: number;
   const [runSignal, setRunSignal] = useState(0);
   const [running, setRunning] = useState(false);
   const [pinning, setPinning] = useState(false);
+  const [sheet, setSheet] = useState(false);
+
+  // Mở từ thông báo (/matches/<id>#analysis): vào thẳng tab Phân tích.
+  useEffect(() => {
+    if (window.location.hash === "#analysis") setTab("analysis");
+  }, []);
 
   async function togglePin() {
     if (!data) return;
@@ -77,8 +84,14 @@ export function MatchDetailView({ id, embedded = false, onClose }: { id: number;
     }
   }
 
+  const runNow = () => {
+    setTab("analysis");
+    setRunSignal((x) => x + 1);
+  };
+  // Trận còn hơn 30 phút mới đá: hỏi chạy ngay hay hẹn giờ. Không thì như cũ.
   const analyze = () => {
-    if (tab !== "analysis") setTab("analysis");
+    if (data && canSchedule(data)) setSheet(true);
+    else if (tab !== "analysis") setTab("analysis");
     else setRunSignal((x) => x + 1);
   };
 
@@ -159,7 +172,17 @@ export function MatchDetailView({ id, embedded = false, onClose }: { id: number;
           </div>
           <TeamBlock name={m.away_name} rank={m.away_rank} big={!embedded} />
         </div>
+        <div className={embedded ? "" : "mx-auto max-w-5xl"}>
+          <ScheduleBanner s={data.schedule} onOpen={() => setSheet(true)} />
+        </div>
       </header>
+      <AnalyzeSheet
+        open={sheet}
+        onClose={() => setSheet(false)}
+        detail={data}
+        onRunNow={runNow}
+        onScheduled={(s) => setData({ ...data, schedule: s, match: s ? { ...data.match, is_pinned: true } : data.match })}
+      />
 
       <div className={embedded ? "px-3 pb-6" : "mx-auto max-w-6xl px-3 lg:px-8"}>
         <Tabs
@@ -174,7 +197,7 @@ export function MatchDetailView({ id, embedded = false, onClose }: { id: number;
             </span>
           }
         >
-          {tab === "odds" && <OddsTab odds={data.odds} history={data.oddsHistory} pinned={m.is_pinned} />}
+          {tab === "odds" && <OddsTab odds={data.odds} history={data.oddsHistory} pinned={m.is_pinned} live={statusGroup(m.status) === "live"} />}
           {tab === "prob" && <ProbabilityTab d={data} />}
           {tab === "form" && <FormTab d={data} />}
           {tab === "stats" && <StatsTab d={data} />}

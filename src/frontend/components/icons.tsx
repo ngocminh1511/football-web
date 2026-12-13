@@ -27,6 +27,7 @@ const PATHS = {
   pin: "M9 4h6l-1 6 3 3H7l3-3-1-6Zm3 9v7",
   filter: "M4 6h16M7 12h10m-7 6h4",
   download: "M12 4v11m-4-4 4 4 4-4M5 20h14",
+  bell: "M6 16v-5a6 6 0 1 1 12 0v5l2 2H4l2-2Zm4 4a2 2 0 0 0 4 0",
 } as const;
 
 export type IconName = keyof typeof PATHS;

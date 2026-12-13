@@ -172,6 +172,8 @@ export function parseOddsString(s: string, market: Market): OddsLine | null {
   if (p.length < 8) return null;
   const companyId = int(p[1]);
   if (companyId === null || !KEEP.has(companyId)) return null;
+  // odds/all (15 trường) có thứ tự mốc ở trường 11: 1 là mốc chính, 2, 3… là mốc phụ (hay có khi đang đá).
+  if (p.length >= 15 && (int(p[10]) ?? 1) > 1) return null;
   return {
     companyId,
     company: COMPANIES[companyId],
@@ -192,15 +194,22 @@ function stringsOf(v: unknown): string[] {
   return [];
 }
 
-/** odds/all: lấy handicap (chấp bàn) và overUnder (tài xỉu bàn) cả trận. */
+/**
+ * odds/all: lấy handicap (chấp bàn) và overUnder (tài xỉu bàn) cả trận.
+ * Mỗi nhà cái có thể có vài mốc (mốc chính trước, mốc phụ sau): chỉ giữ dòng đầu của mỗi nhà cái,
+ * cùng quy tắc với mainLine.
+ */
 export function parseOddsAll(data: unknown, matchId?: number): OddsLine[] {
   const o = (data ?? {}) as Obj;
   const out: OddsLine[] = [];
+  const seen = new Set<string>();
   const add = (list: unknown, market: Market) => {
     for (const s of stringsOf(list)) {
       if (matchId !== undefined && int(s.split(",")[0]) !== matchId) continue;
       const line = parseOddsString(s, market);
-      if (line) out.push(line);
+      if (!line || seen.has(`${line.companyId}:${market}`)) continue;
+      seen.add(`${line.companyId}:${market}`);
+      out.push(line);
     }
   };
   add(o.handicap, "ah_goals");

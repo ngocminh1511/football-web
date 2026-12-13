@@ -26,7 +26,7 @@ revoke all on function public.call_job(text) from public, anon, authenticated;
 do $$
 declare j text;
 begin
-  foreach j in array array['fw-schedule','fw-stats','fw-odds','fw-settle','fw-cleanup','fw-backfill','fw-net-cleanup'] loop
+  foreach j in array array['fw-schedule','fw-stats','fw-odds','fw-settle','fw-cleanup','fw-backfill','fw-analyze','fw-net-cleanup'] loop
     perform cron.unschedule(j) where exists (select 1 from cron.job where jobname = j);
   end loop;
 end $$;
@@ -38,6 +38,8 @@ select cron.schedule('fw-settle',   '*/10 * * * *', $$ select public.call_job('s
 select cron.schedule('fw-cleanup',  '30 20 * * *',  $$ select public.call_job('cleanup') $$);  -- 03:30 giờ Việt Nam
 -- backfill chỉ làm việc khi có hàng đợi (bấm "Nạp bù" trong Cài đặt), mỗi lần một ngày.
 select cron.schedule('fw-backfill', '1-59/2 * * * *', $$ select public.call_job('backfill') $$);
+-- Hẹn phân tích AI: kiểm tra đội hình, chạy phân tích, gửi thông báo.
+select cron.schedule('fw-analyze',  '4-59/5 * * * *',  $$ select public.call_job('analyze') $$);
 
 -- Dọn bảng phản hồi của pg_net (giữ 1 ngày).
 select cron.schedule('fw-net-cleanup', '15 * * * *',

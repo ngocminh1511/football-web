@@ -63,9 +63,14 @@ function MarketTable({ market, rows }: { market: Market; rows: OddsLine[] }) {
   );
 }
 
-export function OddsTab({ odds, history, pinned }: { odds: Section<OddsLine[]>; history: OddsPoint[]; pinned: boolean }) {
+export function OddsTab({ odds, history, pinned, live = false }: { odds: Section<OddsLine[]>; history: OddsPoint[]; pinned: boolean; live?: boolean }) {
   return (
     <div className="space-y-5">
+      {live && odds.data && (
+        <p className="rounded-lg border border-good/30 bg-good-container/30 px-3 py-2 text-xs text-good">
+          Trận đang đá: cột Mốc / giá là kèo trong trận; cột Mở cửa là kèo mở trước trận.
+        </p>
+      )}
       {odds.missing && odds.data && <p className="text-xs text-warn">Một phần lỗi: {odds.missing}</p>}
       {!odds.data ? (
         <Missing reason={odds.missing} />
