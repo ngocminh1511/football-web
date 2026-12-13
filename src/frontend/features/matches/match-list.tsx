@@ -67,6 +67,11 @@ function MatchCard({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen
       <div className="tabular flex w-[52px] shrink-0 flex-col items-center justify-center py-2.5 text-[11px] leading-4">
         <span className={`text-[12px] font-semibold ${g === "live" ? "text-mute" : "text-ink/90"}`}>{vnTime(m.kickoff_utc)}</span>
         <StatusText m={m} />
+        {m.analysis_scheduled && (
+          <span title="Đã hẹn nhận định" className="mt-0.5 text-primary">
+            <Icon name="clock" size={12} />
+          </span>
+        )}
       </div>
       <div className="my-2 w-px bg-line" />
       <div className="min-w-0 flex-1 space-y-1 py-2.5 pl-2.5 text-[13.5px]">
@@ -111,7 +116,14 @@ function MatchRow({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen:
       <td className="w-9 pl-3">{onFollow && <StarToggle on={m.is_pinned} size={16} onClick={() => onFollow(m)} />}</td>
       <td className="tabular w-14 px-2 font-semibold">{vnTime(m.kickoff_utc)}</td>
       <td className="w-16 px-2 text-xs">
-        <StatusText m={m} upcoming="Chưa đá" />
+        <span className="inline-flex items-center gap-1">
+          <StatusText m={m} upcoming="Chưa đá" />
+          {m.analysis_scheduled && (
+            <span title="Đã hẹn nhận định" className="text-primary">
+              <Icon name="clock" size={12} />
+            </span>
+          )}
+        </span>
       </td>
       <td className={`truncate px-2 ${teamCls(m, "home")}`}>
         {m.home_name}

@@ -37,6 +37,8 @@ export interface MatchRow {
 }
 
 export interface MatchListItem extends MatchRow {
+  /** Đang hẹn nhận định (chỉ có ở danh sách trận). */
+  analysis_scheduled?: boolean;
   league_name: string;
   league_short: string | null;
   league_color: string | null;
@@ -348,4 +350,13 @@ export interface PredictionsResponse {
 export interface FollowingResponse {
   matches: MatchListItem[];
   leagues: League[];
+  /** Trận đã hẹn nhận định: đang chờ, và kết quả trong 24 giờ qua. */
+  scheduled: ScheduledItem[];
+}
+
+export interface ScheduledItem {
+  schedule: ScheduledAnalysis;
+  match: MatchListItem;
+  /** Tóm tắt kèo AI chọn khi đã chạy xong ("Tài xỉu bàn: Xỉu 2.5 @0.88 ★★"…). */
+  result: string | null;
 }

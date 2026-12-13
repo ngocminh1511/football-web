@@ -51,3 +51,10 @@ export async function analyzedUpcomingMatchIds(fromIso: string, toIso: string): 
     .limit(1000);
   return [...new Set((must(res, "đọc nhận định") as { match_id: number }[]).map((r) => r.match_id))];
 }
+
+/** Kết quả (output) của nhiều nhận định theo mã. */
+export async function analysisOutputs(ids: string[]): Promise<Map<string, unknown>> {
+  if (!ids.length) return new Map();
+  const res = await db().from("analyses").select("id,output").in("id", ids);
+  return new Map((must(res, "đọc nhận định") as { id: string; output: unknown }[]).map((r) => [r.id, r.output]));
+}

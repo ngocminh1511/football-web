@@ -1,4 +1,5 @@
 import "server-only";
+import { pendingScheduleIds } from "../db/schedules";
 import { JOBS, statusGroup, type StatusGroup } from "@/shared/constants";
 import type { MatchListItem, MatchListResponse, NotableMatch, SystemAlert } from "@/shared/types";
 import { vnDayRangeUtc } from "@/shared/time";
@@ -86,7 +87,13 @@ export async function systemAlerts(): Promise<SystemAlert[]> {
 
 export async function listMatches(f: ListFilter): Promise<MatchListResponse> {
   const { from, to } = vnDayRangeUtc(f.date);
-  const [all, alerts] = await Promise.all([listMatchesBetween(from, to), systemAlerts()]);
+  const [rows, alerts, scheduled] = await Promise.all([
+    listMatchesBetween(from, to),
+    systemAlerts(),
+    pendingScheduleIds().catch(() => [] as number[]),
+  ]);
+  const waiting = new Set(scheduled);
+  const all = waiting.size ? rows.map((m) => (waiting.has(m.id) ? { ...m, analysis_scheduled: true } : m)) : rows;
   const notable = scoreNotable(all);
   const q = f.q?.trim().toLowerCase();
   const matches = all.filter(

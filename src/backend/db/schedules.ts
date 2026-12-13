@@ -143,3 +143,18 @@ export async function finishSchedule(
     "cập nhật lịch hẹn",
   );
 }
+
+/** Lịch đang chờ/đang chạy, cùng lịch đã có kết quả (xong, lỗi, lỡ) cập nhật sau `recentIso`. */
+export async function listSchedules(recentIso: string): Promise<ScheduleRow[]> {
+  const [active, recent] = await Promise.all([
+    db().from("scheduled_analyses").select("*").in("status", ["pending", "running"]).order("kickoff_utc"),
+    db().from("scheduled_analyses").select("*").in("status", ["done", "failed", "missed"]).gte("updated_at", recentIso).order("kickoff_utc", { ascending: false }),
+  ]);
+  return [...(must(active, "đọc lịch hẹn") as ScheduleRow[]), ...(must(recent, "đọc lịch hẹn") as ScheduleRow[])];
+}
+
+/** Mã trận đang chờ nhận định (để gắn dấu ở danh sách trận). */
+export async function pendingScheduleIds(): Promise<number[]> {
+  const res = await db().from("scheduled_analyses").select("match_id").in("status", ["pending", "running"]);
+  return (must(res, "đọc lịch hẹn") as { match_id: number }[]).map((r) => r.match_id);
+}
