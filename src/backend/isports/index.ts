@@ -1,4 +1,5 @@
 import "server-only";
+import { BATCH_MAX, COMPANY_IDS } from "@/shared/constants";
 import { isportsGet, type FetchOptions } from "./client";
 
 export { IsportsError, forgetApiKey, isQuotaExhausted, probeIsportsKey, type FetchResult } from "./client";
@@ -20,14 +21,22 @@ export const fetchLivescores = (o: Opt = {}) => isportsGet("livescores", {}, { t
 /** Chỉ số trận theo ngày (lấy lại được tối đa một tháng). */
 export const fetchStats = (date: string, o: Opt = {}) => isportsGet("stats", { date }, { ttl: 60, onLimit: "wait", ...o });
 
-export const fetchOddsAll = (matchId: number, o: Opt = {}) =>
-  isportsGet("odds/all", { matchId: String(matchId) }, { ttl: 60, ...o });
+/**
+ * Kèo bàn của nhiều trận trong một lượt (tài liệu: tối đa 100 mã), chỉ lấy các nhà cái app dùng
+ * để phản hồi nhỏ. Không lưu theo request: nơi gọi lưu theo từng trận.
+ */
+export const fetchOddsAllMany = (matchIds: number[], o: Opt = {}) =>
+  isportsGet(
+    "odds/all",
+    { matchId: matchIds.slice(0, BATCH_MAX).join(","), companyId: COMPANY_IDS.join(",") },
+    { ttl: 60, store: false, ...o },
+  );
 
-export const fetchCornerHandicap = (matchId: number, o: Opt = {}) =>
-  isportsGet("odds/cornershandicap/prematch", { matchId: String(matchId) }, { ttl: 60, ...o });
+/** Chấp góc mọi trận có kèo (không truyền matchId): 1 lượt, khoảng 130 trận. */
+export const fetchCornerHandicapAll = (o: Opt = {}) => isportsGet("odds/cornershandicap/prematch", {}, { ttl: 60, ...o });
 
-export const fetchCornerTotal = (matchId: number, o: Opt = {}) =>
-  isportsGet("odds/cornerstotal/prematch", { matchId: String(matchId) }, { ttl: 60, ...o });
+/** Tài xỉu góc mọi trận có kèo (không truyền matchId): 1 lượt. */
+export const fetchCornerTotalAll = (o: Opt = {}) => isportsGet("odds/cornerstotal/prematch", {}, { ttl: 60, ...o });
 
 export const fetchAnalysis = (matchId: number, o: Opt = {}) =>
   isportsGet("analysis", { matchId: String(matchId) }, { ttl: 12 * 3600, ...o });
@@ -35,9 +44,12 @@ export const fetchAnalysis = (matchId: number, o: Opt = {}) =>
 export const fetchStanding = (leagueId: number, o: Opt = {}) =>
   isportsGet("standing/league", { leagueId: String(leagueId) }, { ttl: 12 * 3600, ...o });
 
-/** isPreview=true: đội hình dự kiến, rồi đội hình chính thức khoảng 60 phút trước giờ đá. */
+/** isPreview=true: đội hình dự kiến, rồi đội hình chính thức khoảng 60 phút trước giờ đá. Một trận, trong khoảng ±3 ngày. */
 export const fetchLineups = (matchId: number, o: Opt = {}) =>
   isportsGet("lineups", { matchId: String(matchId), isPreview: "true" }, { ttl: 600, ...o });
 
-export const fetchInjury = (matchId: number, o: Opt = {}) =>
-  isportsGet("injury", { matchId: String(matchId) }, { ttl: 6 * 3600, ...o });
+/** Đội hình mọi trận trong 24 giờ qua và 12 giờ tới (không truyền matchId): 1 lượt. Nơi gọi lưu theo từng trận. */
+export const fetchLineupsAll = (o: Opt = {}) => isportsGet("lineups", { isPreview: "true" }, { ttl: 60, store: false, ...o });
+
+/** Chấn thương, treo giò mọi trận sắp đá (8 giờ qua tới 3 ngày tới). iSports không lọc theo trận: 1 lượt cho tất cả. */
+export const fetchInjury = (o: Opt = {}) => isportsGet("injury", {}, { ttl: 3600, ...o });

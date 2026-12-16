@@ -143,6 +143,23 @@ export async function upcomingIdsInLeagues(leagueIds: number[], fromIso: string,
   return (must(res, "đọc trận") as { id: number }[]).map((r) => r.id);
 }
 
+/**
+ * Trận chưa đá có giờ đá trong [fromIso, toIso), sớm nhất trước (để bù vào request gom).
+ * leagueIds = null: mọi giải.
+ */
+export async function upcomingRefs(
+  fromIso: string,
+  toIso: string,
+  leagueIds: number[] | null,
+  limit: number,
+): Promise<{ id: number; kickoff_utc: string }[]> {
+  if (leagueIds && !leagueIds.length) return [];
+  let q = db().from("matches").select("id,kickoff_utc").eq("status", 0).gte("kickoff_utc", fromIso).lt("kickoff_utc", toIso);
+  if (leagueIds) q = q.in("league_id", leagueIds);
+  const res = await q.order("kickoff_utc").limit(limit);
+  return must(res, "đọc trận sắp đá") as { id: number; kickoff_utc: string }[];
+}
+
 /** Trận đã xong của một giải, kèm chỉ số, dùng cho trung bình và phong độ. */
 export async function leagueHistory(leagueId: number, sinceIso: string, beforeIso: string): Promise<HistoryRow[]> {
   const out: HistoryRow[] = [];

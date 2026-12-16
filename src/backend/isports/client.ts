@@ -16,6 +16,8 @@ const MIN_INTERVAL: Record<string, number> = {
   "odds/cornershandicap/prematch": 10,
   "odds/cornerstotal/prematch": 10,
   lineups: 60,
+  injury: 60,
+  livescores: 10,
 };
 const DEFAULT_INTERVAL = 3;
 
@@ -41,6 +43,11 @@ export interface FetchOptions {
   onLimit?: "stale" | "wait";
   /** Chờ tối đa bao nhiêu giây trước khi bỏ cuộc. */
   maxWait?: number;
+  /**
+   * false: không ghi phản hồi vào api_cache. Dùng cho request gom nhiều trận: danh sách mã đổi
+   * mỗi lần nên bản lưu theo request không dùng lại được; nơi gọi tự lưu theo từng trận.
+   */
+  store?: boolean;
 }
 
 let cachedKey: { id: string; value: string; at: number } | null = null;
@@ -158,7 +165,7 @@ export async function isportsGet<T = unknown>(
     throw new IsportsError(`iSports ${path}: ${msg}`);
   }
   const data = (body.data ?? null) as T;
-  await setCache(key, data, opts.ttl);
+  if (opts.store !== false) await setCache(key, data, opts.ttl);
   return { data, fetchedAt: new Date().toISOString(), fromCache: false, stale: false };
 }
 

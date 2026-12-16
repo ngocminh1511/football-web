@@ -10,34 +10,19 @@ import type {
   Section,
   TeamForm,
 } from "@/shared/types";
-import { getMatch, upsertMatches } from "../db/matches";
+import { getMatch } from "../db/matches";
 import { leagueHistory } from "../db/matches";
 import { getStats } from "../db/stats";
-import { insertChangedOdds, oddsHistory } from "../db/odds";
+import { oddsHistory } from "../db/odds";
+import { getCache, isFresh } from "../db/cache";
 import { listPicksForMatch } from "../db/picks";
-import {
-  fetchAnalysis,
-  fetchCornerHandicap,
-  fetchCornerTotal,
-  fetchInjury,
-  fetchLineups,
-  fetchMatchesById,
-  fetchOddsAll,
-  fetchStanding,
-  oddsToSnapshots,
-  parseAnalysis,
-  parseCornerOdds,
-  parseInjuries,
-  parseOddsAll,
-  parseSchedule,
-  toTable,
-  type FetchResult,
-} from "../isports";
+import { fetchAnalysis, fetchInjury, fetchStanding, parseAnalysis, parseInjuries, toTable } from "../isports";
 import { leagueAverages, teamSummary } from "../calc/averages";
 import { getSchedule, toScheduled } from "../db/schedules";
 import { computeProbabilities } from "../calc/probabilities";
 import { HttpError } from "../security/auth";
 import { listAnalysisSummaries } from "./analysis-history";
+import { PAGE_LIMIT, freshKey, lineupsFor, oddsKey, refreshOddsBatch, refreshStatusBatch, type OddsCache } from "./batch-refresh";
 
 /** Lấy dữ liệu khi người dùng mở trận: trả bản cache cũ nếu đang giới hạn gọi, chờ tối đa 12 giây. */
 const USER = { onLimit: "stale" as const, maxWait: 12 };
@@ -94,8 +79,9 @@ export interface OddsBundle {
 }
 
 /**
- * Kèo bàn (mở cửa + hiện tại) và kèo góc (hiện tại). Gọi iSports khi trận chưa đá hoặc đang đá
- * (lúc đang đá là kèo trong trận); trận đã xong thì dùng kèo đã lưu.
+ * Kèo bàn (mở cửa + hiện tại) và kèo góc (hiện tại) khi trận chưa đá hoặc đang đá
+ * (lúc đang đá là kèo trong trận): dùng bản lưu từ request gom nếu còn hạn, nếu không thì gom
+ * kèo cả nhóm trận (3 lượt). Trận đã xong thì dùng kèo đã lưu.
  * Kèo trong trận cũng được ghi vào lịch sử; kèo đóng cửa để chấm điểm chỉ lấy bản trước giờ bóng lăn.
  */
 export async function loadOdds(match: MatchListItem, force: boolean): Promise<OddsBundle> {
@@ -105,22 +91,23 @@ export async function loadOdds(match: MatchListItem, force: boolean): Promise<Od
   const errors: string[] = [];
   let fetchedAt: string | null = null;
   if (upcoming || g === "live") {
-    const [all, ch, ct] = await Promise.all([
-      settle(fetchOddsAll(match.id, { ...USER, force })),
-      settle(fetchCornerHandicap(match.id, { ...USER, force })),
-      settle(fetchCornerTotal(match.id, { ...USER, force })),
-    ]);
-    const take = (r: typeof all, f: (x: FetchResult<unknown>) => OddsLine[], what: string) => {
-      if (r.ok) {
-        lines.push(...f(r.value));
-        fetchedAt = fetchedAt ?? r.value.fetchedAt;
-      } else errors.push(`${what}: ${r.error}`);
-    };
-    take(all, (x) => parseOddsAll(x.data, match.id), "kèo bàn");
-    take(ch, (x) => parseCornerOdds(x.data, "ah_corners", match.id), "chấp góc");
-    take(ct, (x) => parseCornerOdds(x.data, "ou_corners", match.id), "tài xỉu góc");
-    if (lines.length) {
-      await insertChangedOdds(match.id, oddsToSnapshots(match.id, lines, fetchedAt ?? new Date().toISOString())).catch(() => 0);
+    // Kèo đã có từ một request gom gần đây (thời hạn theo giờ đá) thì dùng luôn, không gọi iSports.
+    const cached = await getCache<OddsCache>(oddsKey(match.id));
+    if (!force && isFresh(cached)) {
+      lines = [...cached.body.lines];
+      fetchedAt = cached.body.fetchedAt;
+    } else {
+      // Có bản cũ thì không chờ giới hạn gọi lâu: lỗi hoặc đang bị giới hạn thì hiện bản cũ.
+      const limit = cached ? { onLimit: "stale" as const, maxWait: 3 } : PAGE_LIMIT;
+      const r = await refreshOddsBatch({ current: match, force, limit });
+      if (r.fetchedAt === null && cached) {
+        lines = [...cached.body.lines];
+        fetchedAt = cached.body.fetchedAt;
+      } else {
+        lines = r.lines.get(match.id) ?? [];
+        fetchedAt = r.fetchedAt;
+        errors.push(...r.errors);
+      }
     }
   }
   const history = await oddsHistory(match.id);
@@ -161,29 +148,21 @@ export function standingSummary(table: GenericTable | null, match: MatchListItem
 }
 
 /**
- * Lấy trạng thái, giờ đá, tỷ số, góc mới nhất của đúng trận đang mở (1 lượt iSports, cache 30 giây),
- * không chờ việc nền cập nhật lịch. Gọi mỗi khi mở trận chưa có kết quả cuối (sắp đá, đang đá, hoãn);
- * trận đã xong hoặc hủy thì giữ dữ liệu trong database (trừ khi bấm Làm mới).
+ * Trạng thái, giờ đá, tỷ số, góc mới nhất của trận đang mở, cho trận chưa có kết quả cuối.
+ * Trận vừa được cập nhật trong một request gom (thời hạn theo giờ đá) thì không gọi;
+ * nếu không, 1 lượt schedule?matchId lấy cả nhóm trận (tối đa 100) cùng lúc.
+ * Trận đã xong hoặc hủy thì giữ dữ liệu trong database (trừ khi bấm Làm mới).
  * Lỗi (hết lượt, đang giới hạn gọi) thì dùng dữ liệu cũ.
  */
 async function refreshMatchRow(match: MatchListItem, force: boolean): Promise<MatchListItem> {
   const final = match.status === FINISHED_STATUS || VOID_STATUSES.includes(match.status);
   if (final && !force) return match;
   try {
-    const r = await fetchMatchesById([match.id], { onLimit: "stale", maxWait: 8, force });
-    const row = parseSchedule(r.data).matches.find((x) => x.id === match.id);
+    if (!force && isFresh(await getCache<null>(freshKey(match.id)))) return match;
+    const row = await refreshStatusBatch(match);
     if (!row) return match;
-    const changed =
-      row.status !== match.status ||
-      row.home_score !== match.home_score ||
-      row.away_score !== match.away_score ||
-      row.home_half_score !== match.home_half_score ||
-      row.away_half_score !== match.away_half_score ||
-      row.home_corners !== match.home_corners ||
-      row.away_corners !== match.away_corners ||
-      Date.parse(row.kickoff_utc) !== Date.parse(match.kickoff_utc);
-    if (changed) await upsertMatches([row]);
-    return { ...match, ...row, updated_at: changed ? new Date().toISOString() : match.updated_at };
+    const fresh = await getMatch(match.id);
+    return fresh ?? match;
   } catch {
     return match;
   }
@@ -193,16 +172,17 @@ export async function getMatchDetail(id: number, opts: { refresh?: boolean } = {
   const stored = await getMatch(id);
   if (!stored) throw new HttpError(404, "Không tìm thấy trận.");
   const force = !!opts.refresh;
-  const match = await refreshMatchRow(stored, force);
-  const since = new Date(Date.parse(match.kickoff_utc) - 365 * 86_400_000).toISOString();
+  const since = new Date(Date.parse(stored.kickoff_utc) - 365 * 86_400_000).toISOString();
 
-  const [odds, analysis, standing, lineups, injuries, history, thisStats, analyses, picks, schedule] = await Promise.all([
-    loadOdds(match, force),
+  // Trạng thái mới nhất lấy song song, không chặn phần còn lại (các phần dưới dùng dòng đã lưu).
+  const [match, odds, analysis, standing, lineups, injuries, history, thisStats, analyses, picks, schedule] = await Promise.all([
+    refreshMatchRow(stored, force),
+    loadOdds(stored, force),
     settle(fetchAnalysis(id, { ...USER, force })),
-    match.league_id !== null ? settle(fetchStanding(match.league_id, { ...USER, force })) : Promise.resolve(null),
-    settle(fetchLineups(id, { ...USER, force })),
-    settle(fetchInjury(id, { ...USER, force })),
-    match.league_id !== null ? leagueHistory(match.league_id, since, match.kickoff_utc) : Promise.resolve([]),
+    stored.league_id !== null ? settle(fetchStanding(stored.league_id, { ...USER, force })) : Promise.resolve(null),
+    settle(lineupsFor(stored, { force, limit: PAGE_LIMIT })),
+    settle(fetchInjury({ ...USER, force })),
+    stored.league_id !== null ? leagueHistory(stored.league_id, since, stored.kickoff_utc) : Promise.resolve([]),
     getStats(id),
     listAnalysisSummaries(id),
     listPicksForMatch(id),

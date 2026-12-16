@@ -94,6 +94,11 @@ export const SCHEDULE_DEADLINE_MIN = 30;
 /** Bắt đầu kiểm tra đội hình từ bao nhiêu phút trước giờ bóng lăn (đội hình chính thức thường có trước ~60 phút). */
 export const SCHEDULE_LINEUP_FROM_MIN = 65;
 
+/** iSports nhận tối đa 100 mã trận mỗi request (schedule, odds/all). */
+export const BATCH_MAX = 100;
+/** Trận bù vào request gom: sắp đá trong bao nhiêu giờ tới. */
+export const BATCH_FILL_HOURS = 12;
+
 export const NA = "KHÔNG CÓ";
 
 /** Ngày xem được trên trang chủ: từ hôm qua (-1) đến 6 ngày tới. */

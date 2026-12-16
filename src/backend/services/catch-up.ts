@@ -1,5 +1,5 @@
 import "server-only";
-import { FINISHED_STATUS, VOID_STATUSES, statusGroup } from "@/shared/constants";
+import { BATCH_MAX, FINISHED_STATUS, VOID_STATUSES, statusGroup } from "@/shared/constants";
 import type { MatchListItem } from "@/shared/types";
 import { getMatches, listMatchesBetween, pinnedMatchesBetween, updateMatchLive, upsertMatches } from "../db/matches";
 import { unsettledPicksBefore } from "../db/picks";
@@ -7,14 +7,15 @@ import { getSetting, setSetting } from "../db/settings";
 import { fetchLivescores, fetchMatchesById, parseSchedule } from "../isports";
 import { settleJob } from "../jobs/settle";
 
-const CHUNK = 40;
+/** iSports nhận tối đa 100 mã trận mỗi request. */
+const CHUNK = BATCH_MAX;
 /** Trận đá quá 3 ngày mà vẫn chưa có kết quả thì thôi hỏi (bước chấm sẽ hủy nhận định). */
 const MAX_AGE_MS = 3 * 86_400_000;
 
 const isFinal = (status: number) => status === FINISHED_STATUS || VOID_STATUSES.includes(status);
 
 /**
- * Lấy trạng thái, tỷ số, góc mới nhất của các trận theo mã (gộp 40 trận một lượt iSports).
+ * Lấy trạng thái, tỷ số, góc mới nhất của các trận theo mã (gộp tối đa 100 trận một lượt iSports).
  * Trả số trận nhận được.
  */
 export async function refreshMatchesById(ids: number[], maxWait: number): Promise<number> {

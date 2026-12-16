@@ -16,11 +16,11 @@ import {
   upsertSchedule,
   type ScheduleRow,
 } from "../db/schedules";
-import { fetchLineups } from "../isports";
 import { hasLineups, picksBody, scheduleStep } from "../calc/schedule";
 import { HttpError } from "../security/auth";
 import { analyzeMatch } from "./analysis";
 import { sendPush } from "./push";
+import { lineupsFor } from "./batch-refresh";
 
 /** Hẹn phân tích một trận. Trận được theo dõi luôn để kèo tự cập nhật. */
 export async function scheduleAnalysis(matchId: number, req: ScheduleRequest): Promise<ScheduledAnalysis> {
@@ -98,8 +98,8 @@ async function handleOne(row: ScheduleRow): Promise<"ran" | "failed" | "missed" 
   let lineupNote = "";
   if (step === "check_lineups") {
     try {
-      // Cache 4 phút: mỗi lượt 5 phút gọi lại iSports đúng một lần cho trận này.
-      const r = await fetchLineups(m.id, { ttl: 240, onLimit: "wait", maxWait: 70 });
+      // Một lượt lineups có mọi trận trong 12 giờ tới, lưu 5 phút: nhiều trận hẹn cùng giờ dùng chung.
+      const r = await lineupsFor(m, { limit: { onLimit: "wait", maxWait: 70 } });
       if (hasLineups(r.data)) {
         step = "run";
         lineupNote = "Đã có đội hình. ";
