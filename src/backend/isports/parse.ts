@@ -219,7 +219,9 @@ export function parseOddsAll(data: unknown, matchId?: number): OddsLine[] {
 
 /**
  * Kèo góc: đối tượng { matchId, companyId, odds, changeTime }, chỉ có giá hiện tại.
- * odds được đọc là "mốc,giá A,giá B" (cần xác nhận thêm với dữ liệu thật).
+ * odds là đối tượng: chấp góc { handicapCorners, home, away }, tài xỉu góc { totalCorners, over, under }.
+ * Mốc chấp góc cùng quy ước với chấp bàn ở odds/all (âm: đội chủ được chấp).
+ * Vẫn đọc dạng chuỗi "mốc,giá A,giá B" phòng khi iSports trả kiểu cũ.
  */
 export function parseCornerOdds(data: unknown, market: Market, matchId?: number): OddsLine[] {
   const out: OddsLine[] = [];
@@ -227,17 +229,25 @@ export function parseCornerOdds(data: unknown, market: Market, matchId?: number)
     if (matchId !== undefined && int(o.matchId) !== matchId) continue;
     const companyId = int(o.companyId);
     if (companyId === null || !KEEP.has(companyId)) continue;
-    const parts = String(o.odds ?? "")
-      .split(",")
-      .map((x) => num(x));
-    if (parts.length < 3) continue;
+    let line: number | null, priceA: number | null, priceB: number | null;
+    if (o.odds && typeof o.odds === "object") {
+      const x = o.odds as Obj;
+      line = num(pick(x, "handicapCorners", "totalCorners", "handicap", "total"));
+      priceA = num(pick(x, "home", "over"));
+      priceB = num(pick(x, "away", "under"));
+    } else {
+      [line = null, priceA = null, priceB = null] = String(o.odds ?? "")
+        .split(",")
+        .map((v) => num(v));
+    }
+    if (line === null || priceA === null || priceB === null) continue;
     out.push({
       companyId,
       company: COMPANIES[companyId],
       market,
-      line: parts[0],
-      priceA: parts[1],
-      priceB: parts[2],
+      line,
+      priceA,
+      priceB,
       openLine: null,
       openPriceA: null,
       openPriceB: null,
