@@ -8,10 +8,24 @@ import { api } from "../../lib/api";
 import { useIsDesktop } from "../../lib/use-media";
 import { stepsForRange, useDataLoader } from "../../lib/use-data-loader";
 import { vnDate, vnHour } from "../../lib/format";
+import { statusGroup } from "@/shared/constants";
 import { BottomSheet, Button, Chip, ErrorBox, Icon, LoadProgress, ResizeHandle, SettingsLink, Spinner, inputCls, useColumnWidths } from "../../components";
 import { MatchDetailView } from "../match-detail";
 import { DateNav, DatePickerButton, DateStrip } from "./date-strip";
-import { DEFAULT_FILTERS, FiltersPanel, HourChips, LeagueList, StatusChips, filterCount, matchesStatus, type LeagueOption, type MatchFilters } from "./filters";
+import {
+  DEFAULT_FILTERS,
+  FiltersPanel,
+  HourChips,
+  LeagueList,
+  StatusChips,
+  ViewChips,
+  filterCount,
+  hidesFinished,
+  matchesStatus,
+  useListView,
+  type LeagueOption,
+  type MatchFilters,
+} from "./filters";
 import { MatchGroups, type LeagueGroup } from "./match-list";
 
 /** Theo dõi trận / gắn sao giải: cập nhật tại chỗ rồi gọi API. */
@@ -43,6 +57,7 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
   const selected = params.get("m") ? Number(params.get("m")) : null;
   const [filters, setFilters] = useState<MatchFilters>({ ...DEFAULT_FILTERS, status: live ? "live" : "all" });
   const [sheet, setSheet] = useState(false);
+  const [view, setView] = useListView();
   const { data, setData, error, loading, reload } = useApi<MatchListResponse>(`/api/matches?date=${date}${live ? "&live=1" : ""}`);
   const loader = useDataLoader();
   // Độ rộng cột trái (giải) và cột phải (chi tiết trận) trên máy tính; cột giữa lấy phần còn lại.
@@ -95,9 +110,36 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
       return true;
     });
   }, [all, filters.q, filters.hourFrom, filters.hourTo, filters.leagueIds]);
-  const filtered = useMemo(() => base.filter((m) => matchesStatus(m, filters.status)), [base, filters.status]);
+  const byStatus = useMemo(() => base.filter((m) => matchesStatus(m, filters.status)), [base, filters.status]);
+  // Trận đã kết thúc chỉ hiện khi bật "Hiện trận đã kết thúc" (hoặc chọn chip Kết thúc).
+  const hideFinished = !live && hidesFinished(view, filters.status);
+  const canHideFinished = !live && (filters.status === "all" || filters.status === "followed");
+  const finishedCount = useMemo(() => byStatus.filter((m) => statusGroup(m.status) === "finished").length, [byStatus]);
+  const filtered = useMemo(
+    () => (hideFinished ? byStatus.filter((m) => statusGroup(m.status) !== "finished") : byStatus),
+    [byStatus, hideFinished],
+  );
+  const byTime = view.sortBy === "time";
 
   const groups = useMemo<LeagueGroup[]>(() => {
+    if (byTime) {
+      // Nhóm theo giờ đá (giờ Việt Nam); cùng giờ thì giải gắn sao, ưu tiên cao trước.
+      const sorted = [...filtered].sort(
+        (a, b) =>
+          Date.parse(a.kickoff_utc) - Date.parse(b.kickoff_utc) ||
+          Number(b.league_starred) - Number(a.league_starred) ||
+          b.league_priority - a.league_priority ||
+          a.league_name.localeCompare(b.league_name),
+      );
+      const byHour = new Map<number, LeagueGroup>();
+      for (const m of sorted) {
+        const h = vnHour(m.kickoff_utc);
+        const g = byHour.get(h) ?? { id: h, name: `${String(h).padStart(2, "0")}:00`, color: null, starred: false, matches: [] };
+        g.matches.push(m);
+        byHour.set(h, g);
+      }
+      return [...byHour.values()];
+    }
     const byLeague = new Map<number | null, LeagueGroup & { priority: number }>();
     for (const m of filtered) {
       const g = byLeague.get(m.league_id) ?? {
@@ -112,11 +154,12 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
       byLeague.set(m.league_id, g);
     }
     return [...byLeague.values()].sort((a, b) => Number(b.starred) - Number(a.starred) || b.priority - a.priority || a.name.localeCompare(b.name));
-  }, [filtered]);
+  }, [filtered, byTime]);
 
   const nFilters = filterCount(filters);
   // Mở sẵn: giải gắn sao, ba nhóm đầu, hoặc khi đang lọc/tìm còn ít trận.
-  const defaultOpen = (g: LeagueGroup, i: number) => g.starred || i < 3 || filtered.length <= 60 || filters.status !== "all";
+  // Xếp theo giờ: mở hết.
+  const defaultOpen = (g: LeagueGroup, i: number) => byTime || g.starred || i < 3 || filtered.length <= 60 || filters.status !== "all";
 
   const alerts = data?.alerts.map((a, i) => (
     <div key={i} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${a.level === "error" ? "border-bad/30 bg-bad-container/30 text-bad" : "border-warn/30 bg-warn-container/30 text-warn"}`}>
@@ -159,7 +202,16 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
           )}
         </div>
       )}
-      {groups.length > 0 && <MatchGroups groups={groups} onOpen={open} selectedId={selected} defaultOpen={defaultOpen} desktop={desktop} onStar={star} onFollow={follow} />}
+      {groups.length > 0 && <MatchGroups
+          groups={groups}
+          onOpen={open}
+          selectedId={selected}
+          defaultOpen={defaultOpen}
+          desktop={desktop}
+          onStar={star}
+          onFollow={follow}
+          byTime={byTime}
+        />}
     </div>
   );
 
@@ -213,6 +265,7 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
                 </button>
               )}
             </div>
+            {!live && <ViewChips value={view} onChange={setView} finished={canHideFinished ? finishedCount : 0} />}
           </div>
           <div className="flex items-center justify-between text-xs text-mute">
             <span className="tabular-nums">
@@ -262,6 +315,7 @@ export function MatchesPage({ mode = "all" }: { mode?: "all" | "live" }) {
           </div>
         </div>
         {!live && <StatusChips value={filters.status} onChange={(s) => setFilters({ ...filters, status: s })} all={base} />}
+        {!live && <ViewChips value={view} onChange={setView} finished={canHideFinished ? finishedCount : 0} />}
       </div>
       <div className="space-y-2 px-3 pt-2.5 pb-4">
         {!live && (

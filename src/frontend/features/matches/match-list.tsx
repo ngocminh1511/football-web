@@ -49,12 +49,35 @@ function teamCls(m: MatchListItem, side: "home" | "away") {
   return a > b ? "font-bold text-ink" : a < b ? "text-mute" : "text-ink";
 }
 
+/** Nhãn giải trên từng dòng (khi xếp theo giờ, không còn tiêu đề nhóm giải). */
+function LeagueTag({ m }: { m: MatchListItem }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-mute" title={m.league_name}>
+      <span className="h-3 w-0.5 shrink-0 rounded" style={{ background: m.league_color ?? "var(--color-outline)" }} />
+      <span className="truncate">{m.league_short ?? m.league_name}</span>
+      {m.league_starred && <Icon name="star" size={11} filled className="shrink-0 text-star" />}
+    </span>
+  );
+}
+
 function Rank({ r }: { r: string | null }) {
   return r ? <span className="tabular ml-1 text-[11px] text-mute">[{r}]</span> : null;
 }
 
 /** Dòng trận cho điện thoại: cột giờ, hai đội, tỷ số, sao theo dõi. */
-function MatchCard({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen: (id: number) => void; onFollow?: (m: MatchListItem) => void; selected: boolean }) {
+function MatchCard({
+  m,
+  onOpen,
+  onFollow,
+  selected,
+  showLeague,
+}: {
+  m: MatchListItem;
+  onOpen: (id: number) => void;
+  onFollow?: (m: MatchListItem) => void;
+  selected: boolean;
+  showLeague?: boolean;
+}) {
   const g = statusGroup(m.status);
   return (
     <div
@@ -75,6 +98,7 @@ function MatchCard({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen
       </div>
       <div className="my-2 w-px bg-line" />
       <div className="min-w-0 flex-1 space-y-1 py-2.5 pl-2.5 text-[13.5px]">
+        {showLeague && <LeagueTag m={m} />}
         {(["home", "away"] as const).map((s) => (
           <div key={s} className="flex items-center gap-1.5">
             <Monogram name={s === "home" ? m.home_name : m.away_name} />
@@ -104,7 +128,19 @@ function MatchCard({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen
 }
 
 /** Dòng bảng cho máy tính. */
-function MatchRow({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen: (id: number) => void; onFollow?: (m: MatchListItem) => void; selected: boolean }) {
+function MatchRow({
+  m,
+  onOpen,
+  onFollow,
+  selected,
+  showLeague,
+}: {
+  m: MatchListItem;
+  onOpen: (id: number) => void;
+  onFollow?: (m: MatchListItem) => void;
+  selected: boolean;
+  showLeague?: boolean;
+}) {
   const g = statusGroup(m.status);
   const ht = m.home_half_score !== null && m.away_half_score !== null ? `${m.home_half_score}-${m.away_half_score}` : "–";
   const corners = g !== "upcoming" && m.home_corners !== null && m.away_corners !== null ? `${m.home_corners}-${m.away_corners}` : "–";
@@ -125,6 +161,11 @@ function MatchRow({ m, onOpen, onFollow, selected }: { m: MatchListItem; onOpen:
           )}
         </span>
       </td>
+      {showLeague && (
+        <td className="px-2">
+          <LeagueTag m={m} />
+        </td>
+      )}
       <td className={`truncate px-2 ${teamCls(m, "home")}`}>
         {m.home_name}
         <Rank r={m.home_rank} />
@@ -147,19 +188,26 @@ function GroupHeader({
   open,
   onToggle,
   onStar,
+  byTime,
 }: {
   g: LeagueGroup;
   open: boolean;
   onToggle: () => void;
   onStar?: (leagueId: number, starred: boolean) => void;
+  /** Nhóm theo giờ đá: không có màu giải và nút gắn sao. */
+  byTime?: boolean;
 }) {
   return (
     <div className="flex w-full items-center gap-2 bg-panel-mid px-3 py-2 text-[13px]">
-      <span className="h-4 w-1 shrink-0 rounded" style={{ background: g.color ?? "var(--color-outline)" }} />
+      {byTime ? (
+        <Icon name="clock" size={14} className="shrink-0 text-mute" />
+      ) : (
+        <span className="h-4 w-1 shrink-0 rounded" style={{ background: g.color ?? "var(--color-outline)" }} />
+      )}
       <button onClick={onToggle} className="flex min-w-0 items-center gap-2 text-left">
         <span className="truncate font-semibold">{g.name}</span>
       </button>
-      {onStar && g.id !== null && g.id > 0 ? (
+      {!byTime && onStar && g.id !== null && g.id > 0 ? (
         <button
           onClick={() => onStar(g.id!, !g.starred)}
           className={`transition-colors duration-100 ${g.starred ? "text-star" : "text-outline hover:text-star"}`}
@@ -184,7 +232,10 @@ export function MatchGroups({
   desktop,
   onStar,
   onFollow,
+  byTime = false,
 }: {
+  /** Nhóm theo giờ đá (mỗi dòng có nhãn giải) thay cho nhóm theo giải. */
+  byTime?: boolean;
   onStar?: (leagueId: number, starred: boolean) => void;
   onFollow?: (m: MatchListItem) => void;
   groups: LeagueGroup[];
@@ -194,6 +245,8 @@ export function MatchGroups({
   desktop: boolean;
 }) {
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const keyOf = (g: LeagueGroup) => `${byTime ? "h" : "l"}${g.id}`;
+  const cols = byTime ? 9 : 8;
   if (desktop) {
     return (
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
@@ -202,6 +255,7 @@ export function MatchGroups({
             <col className="w-9" />
             <col className="w-14" />
             <col className="w-20" />
+            {byTime && <col className="w-32" />}
             <col />
             <col className="w-16" />
             <col />
@@ -215,6 +269,7 @@ export function MatchGroups({
               </th>
               <th className="px-2 font-medium">Giờ</th>
               <th className="px-2 font-medium">TT</th>
+              {byTime && <th className="px-2 font-medium">Giải</th>}
               <th className="px-2 font-medium">Chủ</th>
               <th className="px-2 text-center font-medium">Tỷ số</th>
               <th className="px-2 font-medium">Khách</th>
@@ -223,16 +278,19 @@ export function MatchGroups({
             </tr>
           </thead>
           {groups.map((g, i) => {
-            const key = String(g.id);
+            const key = keyOf(g);
             const open = toggled[key] ?? defaultOpen(g, i);
             return (
               <tbody key={key}>
                 <tr className="border-t border-line">
-                  <td colSpan={8} className="p-0">
-                    <GroupHeader g={g} open={open} onStar={onStar} onToggle={() => setToggled((t) => ({ ...t, [key]: !open }))} />
+                  <td colSpan={cols} className="p-0">
+                    <GroupHeader g={g} open={open} onStar={onStar} byTime={byTime} onToggle={() => setToggled((t) => ({ ...t, [key]: !open }))} />
                   </td>
                 </tr>
-                {open && g.matches.map((m) => <MatchRow key={m.id} m={m} onOpen={onOpen} onFollow={onFollow} selected={m.id === selectedId} />)}
+                {open &&
+                  g.matches.map((m) => (
+                    <MatchRow key={m.id} m={m} onOpen={onOpen} onFollow={onFollow} selected={m.id === selectedId} showLeague={byTime} />
+                  ))}
               </tbody>
             );
           })}
@@ -243,15 +301,15 @@ export function MatchGroups({
   return (
     <div className="space-y-2">
       {groups.map((g, i) => {
-        const key = String(g.id);
+        const key = keyOf(g);
         const open = toggled[key] ?? defaultOpen(g, i);
         return (
           <div key={key} className="overflow-hidden rounded-xl border border-line bg-panel">
-            <GroupHeader g={g} open={open} onStar={onStar} onToggle={() => setToggled((t) => ({ ...t, [key]: !open }))} />
+            <GroupHeader g={g} open={open} onStar={onStar} byTime={byTime} onToggle={() => setToggled((t) => ({ ...t, [key]: !open }))} />
             {open && (
               <div className="border-t border-line">
                 {g.matches.map((m) => (
-                  <MatchCard key={m.id} m={m} onOpen={onOpen} onFollow={onFollow} selected={m.id === selectedId} />
+                  <MatchCard key={m.id} m={m} onOpen={onOpen} onFollow={onFollow} selected={m.id === selectedId} showLeague={byTime} />
                 ))}
               </div>
             )}

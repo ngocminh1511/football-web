@@ -1,6 +1,6 @@
 "use client";
 import { matchesQuery } from "@/shared/text";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { statusGroup, type StatusGroup } from "@/shared/constants";
 import type { MatchListItem } from "@/shared/types";
 import { Chip, Icon, StarToggle, inputCls } from "../../components";
@@ -17,6 +17,59 @@ export interface MatchFilters {
 }
 
 export const DEFAULT_FILTERS: MatchFilters = { q: "", status: "all", hourFrom: 0, hourTo: 24, leagueIds: [] };
+
+/** Cách xem danh sách (lưu trong trình duyệt): nhóm theo giải hoặc theo giờ đá; có hiện trận đã kết thúc không. */
+export interface ListView {
+  sortBy: "league" | "time";
+  showFinished: boolean;
+}
+
+export const DEFAULT_VIEW: ListView = { sortBy: "league", showFinished: false };
+const VIEW_KEY = "matches.view";
+
+export function useListView(): [ListView, (v: ListView) => void] {
+  const [view, setView] = useState<ListView>(DEFAULT_VIEW);
+  useEffect(() => {
+    try {
+      setView({ ...DEFAULT_VIEW, ...(JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") as Partial<ListView>) });
+    } catch {
+      /* bản lưu hỏng: dùng mặc định */
+    }
+  }, []);
+  const save = (v: ListView) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify(v));
+    } catch {
+      /* trình duyệt chặn lưu: vẫn đổi trong phiên này */
+    }
+  };
+  return [view, save];
+}
+
+/** Ẩn trận đã kết thúc khi đang xem "Tất cả" hoặc "Theo dõi" mà chưa bật "Hiện trận đã kết thúc". */
+export function hidesFinished(view: ListView, status: StatusFilter): boolean {
+  return !view.showFinished && (status === "all" || status === "followed");
+}
+
+/** Chọn xếp theo giải / theo giờ, và bật hiện trận đã kết thúc. */
+export function ViewChips({ value, onChange, finished }: { value: ListView; onChange: (v: ListView) => void; finished: number }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Chip active={value.sortBy === "league"} onClick={() => onChange({ ...value, sortBy: "league" })}>
+        Theo giải
+      </Chip>
+      <Chip active={value.sortBy === "time"} onClick={() => onChange({ ...value, sortBy: "time" })}>
+        <Icon name="clock" size={12} /> Theo giờ
+      </Chip>
+      {finished > 0 && (
+        <Chip active={value.showFinished} onClick={() => onChange({ ...value, showFinished: !value.showFinished })}>
+          {value.showFinished ? "Ẩn" : "Hiện"} trận đã kết thúc <span className="tabular opacity-80">{finished}</span>
+        </Chip>
+      )}
+    </div>
+  );
+}
 
 export interface LeagueOption {
   id: number;
